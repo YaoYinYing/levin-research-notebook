@@ -209,6 +209,41 @@ class ReportingTests(unittest.TestCase):
         self.assertLess(flat.index("先引用后注册的那张"), first)
         self.assertLess(first, flat.index("再引用另一张"))
 
+    def test_declared_numbering_follows_the_author_order_not_the_page(self):
+        # A paper needs Fig 1 to be the first thing argued, wherever that plot lands. The real
+        # failure: a report printed 图 1 over a caption that still said "Fig. 3".
+        paths = []
+        for name, colour in (("first-in-list.png", (200, 80, 80)), ("second-in-list.png", (80, 120, 200))):
+            target = self.root / name
+            Image.new("RGB", (600, 300), colour).save(target)
+            paths.append(target)
+        figures = [dict(path=str(paths[0]), caption="作者想当图一的图", artifact_id="declared-one"),
+                   dict(path=str(paths[1]), caption="作者想当图二的图", artifact_id="declared-two")]
+        # The body cites the second figure first, so appearance numbering would call it 图 1.
+        self.render("正文先引用后者：如 \\fig{declared-two} 所示。\n\n再引用前者：\\fig{declared-one}。",
+                    figures=figures, numbering="declared")
+        flat = "".join(p.extract_text() or "" for p in self.reader().pages).replace("\n", "")
+        self.assertIn("如 图 2 所示", flat)
+        self.assertIn("图 1. 作者想当图一的图", flat)
+        self.assertIn("图 2. 作者想当图二的图", flat)
+
+    def test_appearance_numbering_remains_the_default(self):
+        paths = []
+        for name in ("appearance-a.png", "appearance-b.png"):
+            target = self.root / name
+            Image.new("RGB", (600, 300), (90, 140, 90)).save(target)
+            paths.append(target)
+        figures = [dict(path=str(paths[0]), caption="注册在先", artifact_id="app-one"),
+                   dict(path=str(paths[1]), caption="注册在后", artifact_id="app-two")]
+        self.render("正文先引用后来的那张：如 \\fig{app-two} 所示。", figures=figures)
+        flat = "".join(p.extract_text() or "" for p in self.reader().pages).replace("\n", "")
+        self.assertIn("如 图 1 所示", flat)
+        self.assertIn("图 1. 注册在后", flat)
+
+    def test_an_unknown_numbering_scheme_is_rejected(self):
+        with self.assertRaises(ValueError):
+            self.render("正文", numbering="whatever")
+
     def test_a_figure_no_sentence_cites_still_renders_in_a_named_plate(self):
         from PIL import Image
         target = self.root / "uncited.png"

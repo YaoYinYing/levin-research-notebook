@@ -1079,7 +1079,7 @@ FIGURE_MIN_HEIGHT = 0.30           # below this the caption crowd out the plot i
 _FIGURE_REF = re.compile(r"\\fig\{([^{}]+)\}")
 
 
-def _place_figure(layout, canvas, path: Path, caption: str, artifact_id: str, number: int) -> None:
+def _place_figure(layout, canvas, path: Path, caption: str, artifact_id: str, label) -> None:
     """Draw one figure at the largest size that still fits, caption directly beneath."""
     with _figure_image(path) as image:
         printable = layout.height - 2 * layout.margin
@@ -1102,7 +1102,7 @@ def _place_figure(layout, canvas, path: Path, caption: str, artifact_id: str, nu
         canvas.drawImage(ImageReader(image), layout.margin + (layout.usable - width) / 2,
                          layout.y, width=width, height=height, mask="auto")
     layout.y -= 10
-    layout.rich(f"图 {number}. " + " ".join(caption.splitlines()), size=9, after=2)
+    layout.rich(f"图 {label}. " + " ".join(caption.splitlines()), size=9, after=2)
     layout.rich(f"工件：`{artifact_id}`", size=8, after=14)
 
 
@@ -1168,7 +1168,9 @@ def _figure_image(path: Path) -> Image.Image:
 
 
 def render_report(markdown_text: str, output_path: Path, *, title: str,
-                  figures: list[dict] = [], font_profile: str | None = None) -> dict:
+                  figures: list[dict] = [], font_profile: str | None = None,
+                  numbering: str = "appearance",
+                  figure_labels: dict | None = None) -> dict:
     """Render a report, raising on invalid inputs or rendering/write failures.
 
     Limits: 200k source characters, 20 figures, 1024 title characters, 4000
@@ -1223,11 +1225,19 @@ def render_report(markdown_text: str, output_path: Path, *, title: str,
     blank = False
     first_heading = True
 
-    # Figures are numbered by where they first appear in the document, not by the order
-    # they were registered. Registration order is an artifact of the workflow; a reader
-    # flipping pages needs 图 1, 图 2, 图 3 down the page. A number is therefore reserved
-    # the first time the renderer meets that figure — either a placement marker or an
-    # in-text reference — and reused afterwards.
+    # Two numbering schemes, because they answer different questions:
+    #
+    #   "appearance" (default) — 图 1, 图 2, 图 3 down the page. A reader flipping through
+    #     needs the numbers to ascend, so a number is reserved the first time the renderer
+    #     meets a figure (placement marker or in-text reference) and reused afterwards.
+    #
+    #   "declared" — the author fixed the narrative order (`figure_order`), and the caller
+    #     has already sorted `figures` into it. Numbers then follow that list, which is
+    #     what a paper needs: Fig 1 is the first thing you argue, whatever page it lands
+    #     on. The cost is that page order may not match number order, which is why it is
+    #     opt-in rather than the default.
+    if numbering not in ("appearance", "declared"):
+        raise ValueError(f"numbering must be 'appearance' or 'declared', got {numbering!r}")
     numbers: dict[str, int] = {}
     placed_keys: set[str] = set()
 
@@ -1238,7 +1248,21 @@ def render_report(markdown_text: str, output_path: Path, *, title: str,
                 return item
         return None
 
+    def label_for(item):
+        """What this figure is called: an explicit label when the author gave one, else its number.
+
+        A paper's figures are not always 1..N — sub-panels share a number ("2a", "2b"), and an
+        integer sequence cannot express that. Explicit labels keep the author's own scheme and
+        the in-text references stay consistent with the captions.
+        """
+        explicit = (figure_labels or {}).get(item[2])
+        return explicit if explicit else number_for(item)
+
     def number_for(item) -> int:
+        if numbering == "declared":
+            position = next((i for i, other in enumerate(prepared) if other[2] == item[2]), None)
+            if position is not None:
+                return position + 1
         if item[2] not in numbers:
             numbers[item[2]] = len(numbers) + 1
         return numbers[item[2]]
@@ -1246,8 +1270,7 @@ def render_report(markdown_text: str, output_path: Path, *, title: str,
     def place(item) -> None:
         if item[2] in placed_keys:
             return
-        number = number_for(item)
-        _place_figure(layout, canvas, item[0], item[1], item[2], number)
+        _place_figure(layout, canvas, item[0], item[1], item[2], label_for(item))
         placed_keys.add(item[2])
 
     def resolve_refs(text: str) -> tuple[str, list]:
@@ -1262,10 +1285,9 @@ def render_report(markdown_text: str, output_path: Path, *, title: str,
             item = lookup(match.group(1))
             if item is None:
                 return f"[未登记图 {match.group(1).strip()}]"
-            number = number_for(item)
             if item[2] not in placed_keys:
                 deferred.append(item)
-            return f"图 {number}"
+            return f"图 {label_for(item)}"
 
         return _FIGURE_REF.sub(replacement, text), deferred
 

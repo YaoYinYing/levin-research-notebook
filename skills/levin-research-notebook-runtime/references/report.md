@@ -106,6 +106,34 @@ several entries is placed at its earliest citation only. What remains — typica
 by a `note` — becomes a plate at the end of 实验结果, and `validate` reports them in one aggregated
 warning, because a plate the prose never points at is a defect the reader cannot fix.
 
+### Fixing the order — and sub-panel labels
+
+By default numbers follow page order: the first figure the reader meets is 图 1. That is right for a
+lab record and wrong for a paper, where Fig 1 is the first thing you argue no matter which page the
+plot lands on.
+
+`visualization.figure_order` overrides it. Entries are ids, or `{id, label}` when the author's own
+scheme is lettered:
+
+```jsonc
+{"figure_ids": ["artifact-a", "artifact-b", "artifact-c"],
+ "figure_order": [{"id": "artifact-c", "label": "1"},
+                  {"id": "artifact-a", "label": "2a"},
+                  {"id": "artifact-b", "label": "2b"}],
+ "reviewed_by": "figure-reviewer"}
+```
+
+Then the captions read 图 1 / 图 2a / 图 2b, and an in-text `\fig{artifact-a}` prints 图 2a. A plain
+string entry (`"artifact-c"`) is numbered positionally instead.
+
+The trade-off is explicit: declared order can print 图 3 above 图 1, because placement still follows
+the sentence that cites the figure. If that bothers you, the prose order is what to change — the
+plugin will not silently renumber to hide it.
+
+A caption that carries its own `Fig. 3` is checked against this declaration: matching label, no
+complaint; undeclared, `audit` reports `caption_self_labelled`, because the printed 图 N and the text
+inside the caption then say different things — which is the first thing a reader notices.
+
 To get a figure next to its claim: cite it in the observation or conclusion it supports, or write
 `如 \fig{…} 所示` in a strategy, extra-section or note paragraph. Both are truthful; neither guesses.
 

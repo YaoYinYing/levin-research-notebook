@@ -966,6 +966,15 @@ class RecordModelTests(unittest.TestCase):
         target.write_bytes(content)
         return target
 
+    def png(self, name):
+        """A real PNG: the renderer refuses anything Pillow cannot open, and a stub byte
+        turns a numbering assertion into an unexplained render failure."""
+        from PIL import Image
+        path = self.directory / 'data' / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        Image.new('RGB', (400, 200), (120, 140, 160)).save(path)
+        return path
+
     def figure_run(self):
         """A figure needs the run that produced it, so every figure test registers one.
 
@@ -1282,6 +1291,57 @@ class RecordModelTests(unittest.TestCase):
         with self.assertRaises(Exception) as caught:
             self.n.capabilities(self.eid)
         self.assertIn('never-defined', str(caught.exception))
+
+    def test_figure_order_fixes_the_narrative_sequence_and_can_carry_labels(self):
+        # Real failure: a report printed 图 1 over a caption that still said "Fig. 3", because
+        # numbering followed page order and the author had no way to declare the intended one.
+        run = self.figure_run()
+        first = self.n.register_artifact(self.eid, {'role': 'figure', 'location': str(self.png('a.png')),
+                                                    'description': 'Fig. 1 ：位点选择判据级联', 'run_id': run})['artifact_id']
+        second = self.n.register_artifact(self.eid, {'role': 'figure', 'location': str(self.png('b.png')),
+                                                     'description': 'Fig. 2a ：设计面三维落位', 'run_id': run})['artifact_id']
+        self.n.checkpoint(self.eid, 'a', 'method', 'Ran the analysis')
+        result = self.n.finalize(self.eid, 'success', 'Reading', 'Limit',
+                                 {'beneficial': True, 'reason': 'needed', 'figure_ids': [second, first],
+                                  'figure_order': [{'id': first, 'label': '1'}, {'id': second, 'label': '2a'}],
+                                  'reviewed_by': 'reviewer'},
+                                 request_id='fo1')
+        self.assertTrue(result['finalized'], result.get('validation'))
+        self.assertEqual(result['report']['render_state'], 'success')
+        pdf = self.workspace / result['report']['pdf_path']
+        self.assertTrue(pdf.is_file())
+        import re as _re
+        from pypdf import PdfReader
+        flat = _re.sub(r'\s+', '', '\n'.join((pg.extract_text() or '') for pg in PdfReader(str(pdf)).pages))
+        # The declared labels win over page order: 图 1 and 图 2a, not 图 2 and 图 1.
+        self.assertIn('图1.Fig.1', flat)
+        self.assertIn('图2a.Fig.2a', flat)
+
+    def test_figure_order_must_name_declared_figures(self):
+        run = self.figure_run()
+        figure = self.n.register_artifact(self.eid, {'role': 'figure', 'location': str(self.png('c.png')),
+                                                     'description': 'a plot', 'run_id': run})['artifact_id']
+        self.n.checkpoint(self.eid, 'a', 'method', 'Ran the analysis')
+        manifest = self.n._load(self.eid)
+        manifest['visualization'] = {'beneficial': True, 'reason': 'needed', 'figure_ids': [figure],
+                                     'figure_order': ['artifact-' + '0' * 32], 'reviewed_by': 'r'}
+        self.n._save(manifest)
+        verdict = self.n.validate_manifest(self.n._load(self.eid), final=True)
+        self.assertTrue(any('figure_order' in e for e in verdict['errors']), verdict['errors'])
+
+    def test_a_self_labelled_caption_is_fine_when_the_label_is_declared(self):
+        run = self.figure_run()
+        figure = self.n.register_artifact(self.eid, {'role': 'figure', 'location': str(self.png('d.png')),
+                                                     'description': 'Fig. 2a ：落位', 'run_id': run})['artifact_id']
+        self.n.checkpoint(self.eid, 'a', 'method', 'Ran the analysis')
+        manifest = self.n._load(self.eid)
+        manifest['visualization'] = {'beneficial': True, 'reason': 'needed', 'figure_ids': [figure],
+                                     'figure_order': [{'id': figure, 'label': '2a'}], 'reviewed_by': 'r'}
+        self.n._save(manifest)
+        self.assertNotIn('caption_self_labelled', self.n.audit(include_knowledge=False)['by_code'])
+        manifest['visualization']['figure_order'] = [figure]
+        self.n._save(manifest)
+        self.assertIn('caption_self_labelled', self.n.audit(include_knowledge=False)['by_code'])
 
     def test_a_structure_record_requires_a_viewer_but_not_an_md_runner(self):
         # "系综"/"模拟" also describe conformer ensembles; matching them once made a pure

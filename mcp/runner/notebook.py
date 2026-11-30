@@ -173,7 +173,7 @@ SCHEMA = {
    'restored_at':{'type':'string'},'restored_reason':{'type':'string'}}}},
  'suspensions':{'type':'array','maxItems':200,'items':{'type':'object','additionalProperties':False,'required':['id','opened_at','agent_id','reason'],
    'properties':{'id':{'type':'string'},'opened_at':{'type':'string'},'closed_at':{'type':['string','null']},'agent_id':{'type':'string'},'reason':{'type':'string','minLength':1}}}},
- 'visualization':{'type':['object','null'],'additionalProperties':False,'required':['beneficial','reason','figure_ids','reviewed_by'], 'properties':{'beneficial':{'type':'boolean'},'reason':{'type':'string','minLength':1},'figure_ids':{'type':'array','items':{'type':'string'}},'reviewed_by':{'type':'string','minLength':1}}},
+ 'visualization':{'type':['object','null'],'additionalProperties':False,'required':['beneficial','reason','figure_ids','reviewed_by'], 'properties':{'beneficial':{'type':'boolean'},'reason':{'type':'string','minLength':1},'figure_ids':{'type':'array','items':{'type':'string'}},'figure_order':{'type':'array','items':{'oneOf':[{'type':'string','maxLength':120},{'type':'object','additionalProperties':False,'required':['id'],'properties':{'id':{'type':'string','maxLength':120},'label':{'type':'string','maxLength':12}}}]}},'reviewed_by':{'type':'string','minLength':1}}},
  'reports':{'type':'array','items':{'type':'object'}},'requests':{'type':'object'},
  # A record produced with a skill should say which one, at which version: skills are
  # updated and retired, so 'how this was made' is not reproducible without it.
@@ -780,6 +780,11 @@ class Notebook:
                 if v['beneficial'] and not v['figure_ids']: errors.append('Visualization justified but no accepted figure registered')
                 for a in v['figure_ids']:
                     if a not in arts or arts[a]['role']!='figure': errors.append('Visualization references invalid figure')
+                for entry in v.get('figure_order') or []:
+                    ref = entry.get('id') if isinstance(entry, dict) else entry
+                    if ref not in v['figure_ids']:
+                        errors.append(f'figure_order names {ref}, which is not in figure_ids; '
+                                      'declare it as a figure first')
         return {'valid':not errors,'errors':errors,'warnings':warnings}
 
     def validate(self,eid):
@@ -1012,14 +1017,30 @@ class Notebook:
                 try:
                     from reporting import render_report
                     figures=[]
-                    for aid in visualization['figure_ids']:
+                    # An explicit figure_order fixes the narrative sequence (Fig 1 is the
+                    # first thing argued, wherever it lands). Without one, numbers follow
+                    # page order, which is what a reader flipping through wants.
+                    raw_order=list(visualization.get('figure_order') or [])
+                    declared=[]; labels={}
+                    for entry in raw_order:
+                        if isinstance(entry, dict):
+                            declared.append(entry.get('id'))
+                            if entry.get('label'): labels[entry['id']]=str(entry['label'])
+                        else:
+                            declared.append(entry)
+                    declared=[a for a in declared if a in visualization['figure_ids']]
+                    ordered_ids=list(declared)
+                    ordered_ids+=[a for a in visualization['figure_ids'] if a not in ordered_ids]
+                    for aid in ordered_ids:
                         a=next(a for a in m['artifacts'] if a['id']==aid)
                         _,_,p=self.location(a['location'])
                         if p and p.suffix.lower() in ('.png','.jpg','.jpeg') and a['sha256'] and p.stat().st_size<=HASH_BUDGET and digest(p)==a['sha256']:
                             figures.append(dict(path=str(p),caption=a['description'],artifact_id=aid))
                     pdf=d/'report.pdf'
                     info=render_report(source,pdf,title=m['title'],figures=figures,
-                                       font_profile=font_profile or m.get('font_profile'))
+                                       font_profile=font_profile or m.get('font_profile'),
+                                       numbering='declared' if declared else 'appearance',
+                                       figure_labels=labels)
                     record.update(pdf_path=str(pdf.relative_to(self.workspace)),pdf_path_sha256=digest(pdf),render_state='success',renderer=info)
                     # Which faces a report actually used belongs in the record: a
                     # silent fallback is otherwise invisible after the fact.
@@ -1310,6 +1331,25 @@ class Notebook:
                 if a['role'] == 'figure' and a['id'] not in cited_by_checkpoint:
                     note('info', 'figure_not_cited', eid,
                          f"figure {a['id']} is not cited by any checkpoint, so the report has no in-text pointer to it")
+                if a['role'] == 'figure':
+                    # The renderer prints "图 N" itself. A caption carrying its own "Fig. 3" is
+                    # fine when the author declared that exact label in figure_order — then the
+                    # two agree by construction. Undeclared, they disagree the moment numbering
+                    # shifts, and a reader meets the contradiction on the first page of figures.
+                    declared_labels = {}
+                    for item in ((manifest.get('visualization') or {}).get('figure_order') or []):
+                        if isinstance(item, dict) and item.get('id'):
+                            declared_labels[item['id']] = str(item.get('label') or '').strip().lower()
+                    own = re.match(r'^\s*(?:Fig\.?|Figure)\s*([0-9]+[a-z]?)|^\s*图\s*([0-9]+[a-z]?)',
+                                   a.get('description') or '', re.I)
+                    if own:
+                        label = (own.group(1) or own.group(2) or '').lower()
+                        if declared_labels.get(a['id']) != label:
+                            note('warning', 'caption_self_labelled', eid,
+                                 f"figure {a['id']} description starts with its own figure number "
+                                 f"({(a['description'] or '')[:20]!r}) but figure_order declares "
+                                 f"{declared_labels.get(a['id']) or 'no label'}; the report prints 图 N, so the "
+                                 'two can disagree — declare the label in figure_order or drop it from the caption')
 
             # Visualization autonomy, made checkable. A conclusion nobody can look at is a
             # claim the reader has to take on trust, and a figure "reviewed" by the person who

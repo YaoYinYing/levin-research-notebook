@@ -34,6 +34,26 @@ recorded under `0.11.9`, which is the release that shipped it.
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-11-30
+
+Figure numbers could not be re-arranged. A real report printed 图 1 over a caption that still said
+"Fig. 3", because numbering followed page order and the author had no way to declare the intended one.
+
+### Added
+- Report:
+  - `visualization.figure_order` fixes the narrative sequence regardless of which page a plot lands
+    on. Entries are artifact ids, or `{id, label}` when the author's scheme is lettered — a paper's
+    Fig 2a / 2b cannot be expressed as 1..N.
+  - `render_report(..., numbering="declared"|"appearance")`; appearance stays the default, so an
+    existing record renders exactly as before.
+- Records:
+  - `audit` reports `caption_self_labelled` when a caption starts with its own figure number that
+    `figure_order` does not declare — the printed 图 N and the text inside the caption then disagree.
+
+### Fixed
+- Records:
+  - `figure_order` entries that are not declared figures are rejected, naming the offender.
+
 ## [0.22.0] - 2026-11-30
 
 Asked where the Claude Science components were. They were installed but absent from the catalog, which
