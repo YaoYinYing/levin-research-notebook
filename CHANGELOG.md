@@ -34,6 +34,43 @@ recorded under `0.11.9`, which is the release that shipped it.
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-11-30
+
+Records now declare what they need before they start, instead of discovering a missing viewer halfway
+through. This is also the answer to "should the figure skills be vendored?" — no: they are declared as
+capabilities, probed, and installed only with consent.
+
+### Added
+- Records:
+  - `research_record_capabilities` — reads the record's own words, detects intents (molecular
+    visualisation, MD, quantitative analysis, figure/report delivery, literature), and returns a tiered
+    plan: `required` / `recommended` / `substitute` / `optional`, each with installed-or-missing status.
+    Read-only; it proposes and never installs.
+  - `research_record_confirm_capabilities` — the consent record: `mode` (`required_only` /
+    `recommended` / `conservative` / `custom` / `cancelled`), `confirmed_by` (mandatory), the exact ids
+    to install with their tiers, and the probe roots used.
+  - §4 材料 renders 需求意图 and 组件安装决策 (mode, install set, who confirmed).
+- Catalog:
+  - `mcp/runner/capabilities.py` — components with the intents they serve, substitutable alternatives,
+    and intent profiles that return the terms they matched, so a proposal is explainable.
+  - substitutable groups: any installed member satisfies a requirement, and the alternatives surface as
+    `substitute` — which is what `conservative` mode falls back to.
+
+### Changed
+- Records:
+  - `validate` re-probes the agreed components: a `required` one that is still absent is an error, a
+    recommended one a warning, so "we agreed to install X" cannot quietly become "we never did".
+  - `finalize` warns when no capability decision was recorded at all.
+
+### Fixed
+- Capability:
+  - intent matching no longer treats a single ambiguous token as mandatory. `系综`/`ensemble`/`模拟`
+    describe conformer ensembles as well as MD, and matching them made a pure structure analysis demand
+    a GROMACS runner; MD now needs MD-specific terms, and `required` needs at least two hits.
+
+### Tests
+- 237 cases (229 + eight for the plan, the tiers, consent, and the absent-but-agreed blocking).
+
 ## [0.18.2] - 2026-11-20
 
 ### Fixed

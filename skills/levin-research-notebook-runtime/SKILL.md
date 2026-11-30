@@ -16,6 +16,7 @@ address a Remote job workspace for notebook writes (register HPC data as externa
 
 | Stage | Load |
 |---|---|
+| What this record needs installed, and who agreed | [capabilities](references/capabilities.md) |
 | First call, resuming, workspace layout | [start](references/start.md) |
 | Checkpoints, artifacts, runs, references, remote data | [evidence](references/evidence.md) |
 | Report sections, numbers, math, figures, fonts | [report](references/report.md) |
@@ -33,6 +34,11 @@ finalize, in that order, and each file is short enough to load when its stage be
 
 1. `research_record_init` — once per task identity; returns `experiment_id` and a scratch directory.
    Pass `experiment_id` to take over work another session started, even if the wording differs.
+   Then call `research_record_capabilities` straight away: it reads what this record intends to do and
+   returns a tiered component plan. If anything required is missing, ask the user which mode to install
+   under (`required_only` / `recommended` / `conservative` / `custom` / `cancelled`) with an explicit
+   confirmation, install through your own tooling, and record the answer with
+   `research_record_confirm_capabilities`. The plugin never installs anything itself.
 2. `research_record_checkpoint` — methods, observations, failures, evidence-linked conclusions, and
    `conditional` entries for counterfactual reasoning (requires `refers_to`, no `evidence_ids`).
 3. `research_record_register_artifact` / `research_record_register_run` — the evidence itself.

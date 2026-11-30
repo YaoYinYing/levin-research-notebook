@@ -177,6 +177,16 @@ SCHEMA = {
  'reports':{'type':'array','items':{'type':'object'}},'requests':{'type':'object'},
  # A record produced with a skill should say which one, at which version: skills are
  # updated and retired, so 'how this was made' is not reproducible without it.
+ # What the record needed and what the user agreed to install. Installation changes the user's
+ # machine, so the decision is recorded rather than assumed.
+ 'capabilities':{'type':['object','null'],'additionalProperties':False,'properties':{
+   'decided_at':{'type':'string'},'agent_id':{'type':'string'},
+   'mode':{'enum':['required_only','recommended','conservative','custom','cancelled']},
+   'confirmed_by':{'type':'string','maxLength':200},'note':{'type':'string','maxLength':2000},
+   'intents':{'type':'array','items':{'type':'object'}},
+   'install':{'type':'array','maxItems':50,'items':{'type':'object','additionalProperties':False,
+     'required':['id'],'properties':{'id':{'type':'string','maxLength':120},'tier':{'type':'string','maxLength':20}}}},
+   'probe':{'type':'object'}}},
  'skills':{'type':'array','maxItems':50,'items':{'type':'object','additionalProperties':False,'required':['name'],'properties':{'name':{'type':'string','minLength':1,'maxLength':120},'scope':{'enum':['bundled','global','project','plugin']},'version':{'type':'string','maxLength':60},'note':{'type':'string','maxLength':500}}}},
  'usage_at_init':{'type':'object'},'usage_at_finalize':{'type':'object'},'workspace_dir':{'type':'string'},
  'purpose':{'type':'string'},'environment_location':{'type':'string'},
@@ -333,7 +343,7 @@ class Notebook:
                 resumed=True
             else:
                 eid=uid('exp'); t=now()
-                m=dict(schema_version=1,experiment_id=eid,task_id=task_id,created_at=t,updated_at=t,revision=1,title=title,objective=objective,hypothesis=hypothesis,execution_status='wip',interpretation='',limitations='',agents=[agent_id],checkpoints=[],artifacts=[],runs=[],visualization=None,reports=[],requests={},retention=retention,usage_at_init=baseline,expected_result=expected_result,lessons=[],plans=[],workspace_dir=str(self.workspace),purpose=purpose,implementer=implementer,environment_location=environment_location,strategy=[],method_plan=[],materials={},results={},footnotes=[],remote_space=[],record_type=record_type,search_strategy=None,references=[],synthesis='',citations=[],extra_sections=[],reference_sections=[],quantities=[],derived_from=list(parents),skills=[])
+                m=dict(schema_version=1,experiment_id=eid,task_id=task_id,created_at=t,updated_at=t,revision=1,title=title,objective=objective,hypothesis=hypothesis,execution_status='wip',interpretation='',limitations='',agents=[agent_id],checkpoints=[],artifacts=[],runs=[],visualization=None,reports=[],requests={},retention=retention,usage_at_init=baseline,expected_result=expected_result,lessons=[],plans=[],workspace_dir=str(self.workspace),purpose=purpose,implementer=implementer,environment_location=environment_location,strategy=[],method_plan=[],materials={},results={},footnotes=[],remote_space=[],record_type=record_type,search_strategy=None,references=[],synthesis='',citations=[],extra_sections=[],reference_sections=[],quantities=[],derived_from=list(parents),skills=[],capabilities=None)
                 self._dir(eid).mkdir(parents=True,exist_ok=False)
                 for n in ('scripts','figures','data','reports','revisions'): (self._dir(eid)/n).mkdir()
                 self._atomic(self._dir(eid)/'notes.md','# Human notes\n\nEditable notes; record.md is a generated view. Capture scientific claims with checkpoint evidence IDs.\n')
@@ -735,6 +745,20 @@ class Notebook:
         for c in live_checkpoints:
             if set(c['evidence_ids'])-(arts.keys()|runs.keys()): errors.append(f'{c["id"]}: dangling evidence')
             if c['kind']=='conclusion' and not c['evidence_ids']: errors.append(f'{c["id"]}: unsupported conclusion')
+        capabilities = m.get('capabilities') or {}
+        if capabilities:
+            from capabilities import CATALOG, installed as _probe
+            probe = capabilities.get('probe') or {}
+            for item in capabilities.get('install') or []:
+                kind = (CATALOG.get(item['id']) or {}).get('kind', 'skill')
+                if _probe(item['id'], kind, probe.get('skill_roots') or [], probe.get('plugin_roots') or []):
+                    continue
+                line = (f"capability {item['id']} was agreed ({item.get('tier')}) but is still not installed; "
+                        'install it, or re-confirm with a mode that does not need it')
+                (errors if item.get('tier') == 'required' else warnings).append(line)
+        elif final:
+            warnings.append('no capability decision recorded: run research_record_capabilities at init and '
+                            'record the user\'s choice, so the record says what it needed and what was agreed')
         if final:
             if m['execution_status']=='wip': errors.append('Stored execution_status is wip; final_readiness evaluates the saved manifest, so this line clears when finalize is called with success or failed')
             if any(r['execution_status']=='wip' for r in live_runs): errors.append('Unfinished run remains')
@@ -1170,6 +1194,58 @@ class Notebook:
                     'reason':reason.strip(),'count':len(changed)}
         return self.mutate(eid,None,dict(op='exclude',targets=list(targets),reason=reason,restore=restore),change)
 
+    def capabilities(self, eid, skill_roots=(), plugin_roots=()):
+        """What this record needs, what is installed, and the install plan. Read-only.
+
+        Called at init so the needs are visible before any work starts. Roots come from the caller
+        because the host owns where skills and plugins live; guessing an application-support path
+        would make this silently wrong on another machine.
+        """
+        from capabilities import plan
+        manifest = self._load(eid)
+        result = plan(manifest, skill_roots, plugin_roots)
+        result['experiment_id'] = eid
+        result['confirmed'] = manifest.get('capabilities')
+        return result
+
+    def confirm_capabilities(self, eid, agent_id, mode, confirmed_by, install=(), note='',
+                             skill_roots=(), plugin_roots=(), request_id=None):
+        """Record the user's decision. This is the second confirmation, written down.
+
+        The plugin cannot install anything: it would be changing the user's machine on its own
+        authority. It records who agreed, to which mode, and which components were to be installed,
+        so `validate` can later say whether they actually are.
+        """
+        from capabilities import MODES, plan, select_for_mode
+        safe_name(agent_id, 'agent_id')
+        text(confirmed_by, 'confirmed_by', True, limit=200)
+        text(note, 'note', False, limit=2000)
+        if mode not in MODES:
+            raise NotebookError('mode must be one of ' + ', '.join(MODES))
+        if mode == 'custom' and not install:
+            raise NotebookError("mode=custom needs the exact component ids you want installed (install=[...])")
+        def change(m):
+            proposal = plan(m, skill_roots or [], plugin_roots or [])
+            chosen = select_for_mode(proposal['items'], mode,
+                                     [ (i.get('id') if isinstance(i, dict) else i) for i in install ])
+            if mode == 'custom':
+                known = {i['id'] for i in proposal['items']}
+                unknown = [c for c in chosen if c not in known]
+                if unknown:
+                    raise NotebookError('custom install names components this record does not need: '
+                                        + ', '.join(unknown))
+            tiers = {i['id']: i['tier'] for i in proposal['items']}
+            m['capabilities'] = {
+                'decided_at': now(), 'agent_id': agent_id, 'mode': mode,
+                'confirmed_by': confirmed_by, 'note': note,
+                'intents': proposal['intents'],
+                'install': [{'id': c, 'tier': tiers.get(c, 'custom')} for c in chosen],
+                'probe': proposal['probe'],
+            }
+            return {'capabilities': m['capabilities'], 'proposal': proposal}
+        return self.mutate(eid, request_id, dict(op='capabilities', mode=mode,
+                                                 install=list(install), confirmed_by=confirmed_by), change)
+
     def audit(self, include_knowledge=True):
         """Post-hoc audit of every record, plus drift against the knowledge base.
 
@@ -1493,6 +1569,15 @@ class Notebook:
             out += [f"- `{a['id']}`（{a['role']}）：`{a['location']}`" for a in datasets]+['']
         for item in m.get('skills') or []:
             if item.get('note'): out.append(f"- 技能 `{item['name']}`：{item['note']}")
+        caps = m.get('capabilities') or {}
+        if caps:
+            from capabilities import MODE_LABELS
+            intents = '、'.join(i.get('label') or i.get('intent') for i in caps.get('intents') or []) or '未识别'
+            install = caps.get('install') or []
+            detail = '、'.join(f"{i['id']}（{i.get('tier')}）" for i in install) or '无'
+            out.append(f"| 需求意图 | {Notebook._cell(intents)} |")
+            out.append(f"| 组件安装决策 | {Notebook._cell(MODE_LABELS.get(caps.get('mode'), caps.get('mode')))}；"
+                       f"待装/已装：{Notebook._cell(detail)}；确认人：{Notebook._cell(caps.get('confirmed_by') or '未记录')} |")
         for entry in ((m.get('materials') or {}).get('datasets') or []): out.append(f'- {entry}')
         return out
 

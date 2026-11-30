@@ -1230,6 +1230,70 @@ class RecordModelTests(unittest.TestCase):
         self.assertIn('judgement', report['note'])
         self.assertIn('independent reviewer', report['note'])
 
+    def skills_root(self, *names):
+        root = Path(tempfile.mkdtemp(prefix='skills-', dir=SCRATCH))
+        for name in names:
+            (root / name).mkdir()
+            (root / name / 'SKILL.md').write_text('# ' + name, encoding='utf-8')
+        return root
+
+    def test_a_structure_record_requires_a_viewer_but_not_an_md_runner(self):
+        # "系综"/"模拟" also describe conformer ensembles; matching them once made a pure
+        # structure analysis demand gromacs, i.e. ask the user to install something unusable.
+        eid = self.n.init('structure', 'a', 'FoTO1–T5αH 界面结构机制',
+                          '用 AF3 复合物与 BioEmu2 构象系综分析蛋白界面残基与口袋并输出报告图表')['experiment_id']
+        plan = self.n.capabilities(eid)
+        ids = {item['id'] for item in plan['items']}
+        self.assertIn('pymol-visualization', ids)
+        self.assertNotIn('gromacs', ids)
+        self.assertNotIn('md_simulation', [i['intent'] for i in plan['intents']])
+
+    def test_a_single_ambiguous_term_does_not_become_mandatory(self):
+        eid = self.n.init('weak', 'a', '结构观察', '记录一次结构观察')['experiment_id']
+        plan = self.n.capabilities(eid)
+        required = [i['id'] for i in plan['items'] if i['tier'] == 'required']
+        self.assertEqual(required, [])
+        self.assertEqual(plan['blocking'], [])
+
+    def test_an_installed_component_is_reported_available(self):
+        root = self.skills_root('pymol-visualization')
+        plan = self.n.capabilities(self.eid, skill_roots=[str(root)])
+        item = next(i for i in plan['items'] if i['id'] == 'pymol-visualization') if any(
+            i['id'] == 'pymol-visualization' for i in plan['items']) else None
+        if item is None:
+            eid = self.n.init('struct2', 'a', '结构机制', '分析蛋白界面残基与口袋')['experiment_id']
+            item = next(i for i in self.n.capabilities(eid, skill_roots=[str(root)])['items']
+                        if i['id'] == 'pymol-visualization')
+        self.assertEqual(item['status'], 'available')
+
+    def test_confirming_a_decision_needs_a_confirming_person(self):
+        with self.assertRaises(Exception) as caught:
+            self.n.confirm_capabilities(self.eid, 'a', 'conservative', '')
+        self.assertIn('confirmed_by', str(caught.exception))
+
+    def test_custom_mode_needs_the_ids_it_should_install(self):
+        with self.assertRaises(Exception) as caught:
+            self.n.confirm_capabilities(self.eid, 'a', 'custom', 'user')
+        self.assertIn('custom', str(caught.exception))
+
+    def test_conservative_installs_nothing_and_never_blocks(self):
+        result = self.n.confirm_capabilities(self.eid, 'a', 'conservative', 'user')
+        self.assertEqual(result['capabilities']['install'], [])
+        self.assertFalse(any('still not installed' in w for w in self.n.validate(self.eid)['warnings']))
+
+    def test_an_agreed_but_absent_required_component_blocks(self):
+        eid = self.n.init('md', 'a', 'MD 模拟', 'gromacs 分子动力学模拟与轨迹分析')['experiment_id']
+        self.n.confirm_capabilities(eid, 'a', 'required_only', 'user')
+        errors = self.n.validate(eid)['errors']
+        self.assertTrue(any('gromacs' in e and 'still not installed' in e for e in errors), errors)
+
+    def test_a_record_without_a_capability_decision_is_flagged_at_finalize(self):
+        self.n.checkpoint(self.eid, 'a', 'method', 'Ran the analysis')
+        report = self.n.audit(include_knowledge=False)
+        self.assertNotIn('capabilities', report['by_code'])
+        verdict = self.n.validate_manifest(self.n._load(self.eid), final=True)
+        self.assertTrue(any('capability decision recorded' in w for w in verdict['warnings']))
+
     def test_a_pause_stops_the_recorder_recording_itself(self):
         # Debugging the notebook tooling inside the same session used to write the debugging
         # process into the experiment, which then documented the recorder, not the science.
