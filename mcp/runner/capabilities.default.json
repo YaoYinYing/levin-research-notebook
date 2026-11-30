@@ -6,8 +6,8 @@
       "kind": "skill",
       "purpose": "Render molecular structures and complexes to publication figures.",
       "source": {
-        "type": "adapted_from",
-        "value": "unrecorded",
+        "type": "unrecorded",
+        "value": "",
         "note": "本地副本 frontmatter 未声明上游或作者，未核实来源"
       },
       "keywords": [
@@ -175,8 +175,8 @@
       "kind": "skill",
       "purpose": "Chart selection and styling for quantitative data.",
       "source": {
-        "type": "adapted_from",
-        "value": "unrecorded",
+        "type": "unrecorded",
+        "value": "",
         "note": "本地副本未声明作者或许可，未核实来源"
       },
       "keywords": [
@@ -202,8 +202,8 @@
       "kind": "skill",
       "purpose": "Order and frame a whole paper's figure arc.",
       "source": {
-        "type": "adapted_from",
-        "value": "unrecorded",
+        "type": "unrecorded",
+        "value": "",
         "note": "frontmatter 声明 Apache-2.0，未声明作者或仓库"
       },
       "keywords": [
@@ -231,8 +231,8 @@
       "kind": "skill",
       "purpose": "Rewrite generated prose so it reads as written by a person; used when preparing text-type records and report copy.",
       "source": {
-        "type": "adapted_from",
-        "value": "unrecorded",
+        "type": "unrecorded",
+        "value": "",
         "note": "frontmatter 声明 MIT，未声明作者或仓库"
       },
       "keywords": [

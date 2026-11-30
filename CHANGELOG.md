@@ -34,6 +34,16 @@ recorded under `0.11.9`, which is the release that shipped it.
 
 ## [Unreleased]
 
+## [0.21.1] - 2026-11-30
+
+### Fixed
+- Capability:
+  - four components recorded an unknown origin as `source.type: "adapted_from"` with the value
+    `"unrecorded"`, which contradicted the documented rule that `unrecorded` is a source **type** and
+    made `type == "unrecorded"` match nothing. `pymol-visualization`, `baoyu-dataviz`,
+    `paper-narrative` and `humanizer` now use `{"type": "unrecorded", "value": ""}` and keep their
+    note explaining what was checked. Filtering by origin now actually works.
+
 ## [0.21.0] - 2026-11-30
 
 The catalog grew the fields a record actually needs to be reproducible, and lost one that duplicated
