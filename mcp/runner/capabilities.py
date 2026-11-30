@@ -36,6 +36,10 @@ from pathlib import Path
 from notebook import NotebookError
 
 MODES = ('required_only', 'recommended', 'conservative', 'custom', 'cancelled')
+# Where a component came from. `unrecorded` is a first-class answer: guessing an origin is worse
+# than saying it is unknown, because a record citing the component inherits the claim.
+SOURCE_TYPES = ('github_repo', 'adapted_from', 'built_in', 'unrecorded')
+TAG_TYPES = ('version', 'tag', 'commit', 'branch', 'unrecorded')
 MODE_LABELS = {
     'required_only': '默认：只安装不装就无法开展的部分',
     'recommended': '推荐：连推荐项一起安装，进一步提升质量与效率',
@@ -75,14 +79,32 @@ def validate_catalog(data, path='capabilities.json'):
             raise NotebookError(f'{path}: component {component_id!r} must be an object')
         if meta.get('kind') not in ('skill', 'plugin'):
             raise NotebookError(f'{path}: component {component_id!r} needs kind "skill" or "plugin"')
-        for key in ('serves', 'substitutes'):
+        for key in ('serves', 'keywords', 'depends_on', 'combine'):
             value = meta.get(key, [])
             if not isinstance(value, list):
                 raise NotebookError(f'{path}: component {component_id!r} field {key!r} must be a list')
-        unknown = [c for c in meta.get('substitutes', []) if c not in components]
-        if unknown:
-            raise NotebookError(f'{path}: component {component_id!r} substitutes unknown component(s): '
-                                + ', '.join(unknown))
+        # Cross-references must resolve: a dangling id would otherwise show up much later as a
+        # component that is mysteriously never proposed.
+        for key in ('depends_on', 'combine'):
+            unknown = [c for c in meta.get(key, []) if c not in components]
+            if unknown:
+                raise NotebookError(f'{path}: component {component_id!r} field {key!r} names unknown '
+                                    'component(s): ' + ', '.join(unknown))
+        source = meta.get('source')
+        if source is not None:
+            if not isinstance(source, dict) or source.get('type') not in SOURCE_TYPES:
+                raise NotebookError(f'{path}: component {component_id!r} source must be an object with '
+                                    f'type in {SOURCE_TYPES}')
+            if not isinstance(source.get('value'), str):
+                raise NotebookError(f'{path}: component {component_id!r} source.value must be a string '
+                                    '(use "unrecorded" when the origin could not be established)')
+        tag = meta.get('tag')
+        if tag is not None:
+            if not isinstance(tag, dict) or tag.get('type') not in TAG_TYPES:
+                raise NotebookError(f'{path}: component {component_id!r} tag must be an object with '
+                                    f'type in {TAG_TYPES}')
+            if not isinstance(tag.get('value'), str):
+                raise NotebookError(f'{path}: component {component_id!r} tag.value must be a string')
     for name, profile in intents.items():
         if not isinstance(profile, dict):
             raise NotebookError(f'{path}: intent {name!r} must be an object')
@@ -185,7 +207,12 @@ def plan(manifest, skill_roots=(), plugin_roots=(), catalog_path=DEFAULT_CATALOG
         items.append({'id': component_id, 'kind': meta['kind'], 'tier': tier,
                       'purpose': meta.get('purpose', ''), 'intent': intent,
                       'status': 'available' if status[component_id] else 'missing',
-                      'substitute_of': via})
+                      'substitute_of': via,
+                      'source': meta.get('source') or {},
+                      'keywords': list(meta.get('keywords') or []),
+                      'tag': meta.get('tag') or {},
+                      'depends_on': list(meta.get('depends_on') or []),
+                      'combine': list(meta.get('combine') or [])})
 
     for entry in detected:
         profile = intents[entry['intent']]

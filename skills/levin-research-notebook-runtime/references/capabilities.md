@@ -85,12 +85,35 @@ The working copy is **seeded from the default on first use** and never overwritt
 the plugin cache is replaced on every upgrade: a catalog edited there would silently revert. The plan
 returns `catalog.path` and `catalog.seeded` so you can tell a first run from a steady state.
 
-Shape: `components` (id → kind, purpose, serves, substitutes) and `intents` (id → label, terms,
-required_any, recommended, require_score). To add the viewer your lab uses:
+Each component carries:
+
+| Field | Meaning |
+|---|---|
+| `kind` | `skill` or `plugin` — decides which root is probed |
+| `purpose` | one line, shown in the plan |
+| `source` | `{type, value, note?}` where type is `github_repo` / `adapted_from` / `built_in` / `unrecorded` |
+| `keywords` | for quick scanning; also searched when you filter the plan |
+| `tag` | `{type, value}` where type is `version` / `tag` / `commit` / `branch` / `unrecorded` |
+| `depends_on` | components this one needs; must exist in the catalog |
+| `combine` | complementary components in the same class (used together, not instead of) |
+| `serves` | which intents it helps with |
+
+`source` is not decoration: a record that cites a component inherits the claim that the component is
+what it says it is. `unrecorded` is a first-class value for exactly that reason — guessing an origin is
+worse than admitting it is unknown, and the `note` records what *was* checked.
+
+Substitutability is expressed once, in the intent, not per component: `required_any` groups say "any
+member satisfies this". The plan turns an installed member of such a group into the **`substitute`
+tier** at run time. There is no `substitutes` key.
+
+To add the viewer your lab uses:
 
 ```jsonc
 "my-lab-viewer": {"kind": "skill", "purpose": "in-house viewer",
-                  "serves": ["molecular_visualization"], "substitutes": []}
+                  "source": {"type": "adapted_from", "value": "lab internal"},
+                  "keywords": ["viewer"], "tag": {"type": "unrecorded", "value": ""},
+                  "depends_on": [], "combine": ["pymol-visualization"],
+                  "serves": ["molecular_visualization"]}
 // then reference it from the intent that needs it
 "required_any": [["pymol-visualization", "my-lab-viewer"]]
 ```

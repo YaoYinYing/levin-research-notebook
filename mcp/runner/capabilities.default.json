@@ -1,95 +1,487 @@
 {
-  "schema_version": 1,
-  "note": "Capability catalog for levin-research-notebook. Edit freely: this file is seeded into <workspace>/levin_notebook/capabilities.json on first use and is never overwritten by a plugin upgrade. Changing the plugin package's copy only affects workspaces that have not been seeded yet.",
+  "schema_version": 2,
+  "note": "Capability catalog for levin-research-notebook. The working copy is seeded into <workspace>/levin_notebook/capabilities.json on first use and is never overwritten by a plugin upgrade — edit that one. `source` records where a component came from, because a record citing it should be reproducible later; where the origin could not be established it says so instead of guessing.",
   "components": {
     "pymol-visualization": {
       "kind": "skill",
       "purpose": "Render molecular structures and complexes to publication figures.",
-      "serves": ["molecular_visualization"],
-      "substitutes": ["levin-molstar-presentation"]
+      "source": {
+        "type": "adapted_from",
+        "value": "unrecorded",
+        "note": "本地副本 frontmatter 未声明上游或作者，未核实来源"
+      },
+      "keywords": [
+        "结构",
+        "蛋白",
+        "渲染",
+        "pymol",
+        "structure",
+        "render"
+      ],
+      "tag": {
+        "type": "unrecorded",
+        "value": ""
+      },
+      "depends_on": [],
+      "combine": [
+        "levin-molstar-presentation"
+      ],
+      "serves": [
+        "molecular_visualization"
+      ]
     },
     "levin-molstar-presentation": {
       "kind": "skill",
       "purpose": "Interactive Mol* scenes and 4K stills for a complex.",
-      "serves": ["molecular_visualization"],
-      "substitutes": ["pymol-visualization"]
+      "source": {
+        "type": "adapted_from",
+        "value": "Levin 本机编写",
+        "note": "面向 Levin Mol* 查看器的组图技能；不在 app 的 bundled-skills 内，按个人 skill 安装"
+      },
+      "keywords": [
+        "结构",
+        "molstar",
+        "复合物",
+        "场景",
+        "4K"
+      ],
+      "tag": {
+        "type": "unrecorded",
+        "value": ""
+      },
+      "depends_on": [],
+      "combine": [
+        "pymol-visualization"
+      ],
+      "serves": [
+        "molecular_visualization"
+      ]
+    },
+    "levin-molstar-macro-creator": {
+      "kind": "skill",
+      "purpose": "Create and test Levin Mol* macros and 3D system operations.",
+      "source": {
+        "type": "built_in",
+        "value": "bundled-skills",
+        "note": "已核对：位于 app 的 Contents/Resources/bundled-skills 内"
+      },
+      "keywords": [
+        "molstar",
+        "宏",
+        "macro",
+        "3D",
+        "选区"
+      ],
+      "tag": {
+        "type": "unrecorded",
+        "value": ""
+      },
+      "depends_on": [],
+      "combine": [
+        "levin-molstar-presentation"
+      ],
+      "serves": [
+        "molecular_visualization"
+      ]
     },
     "figure-style": {
       "kind": "skill",
       "purpose": "Publication-grade correctness and legibility for one shipped figure.",
-      "serves": ["figure_report", "quantitative_analysis"],
-      "substitutes": ["scientific-figure-making"]
+      "source": {
+        "type": "adapted_from",
+        "value": "aipoch/open-science",
+        "note": "该仓库以 Apache-2.0 发布近似版本（已取原文核对，但本地副本并非逐字相同：描述段与图像 MCP 段有差异）；另有 PKU-YuanGroup/openai4s 与 Boom5426/Nature-Paper-Skills 两处列表以 MIT 发布同一清单，未核实"
+      },
+      "keywords": [
+        "图",
+        "排版",
+        "可读性",
+        "figure",
+        "legibility",
+        "300dpi"
+      ],
+      "tag": {
+        "type": "unrecorded",
+        "value": ""
+      },
+      "depends_on": [],
+      "combine": [
+        "figure-composer",
+        "baoyu-dataviz",
+        "scientific-figure-making"
+      ],
+      "serves": [
+        "figure_report",
+        "quantitative_analysis"
+      ]
     },
     "figure-composer": {
       "kind": "skill",
       "purpose": "Compose a multi-panel figure that carries one claim.",
-      "serves": ["figure_report"],
-      "substitutes": []
+      "source": {
+        "type": "adapted_from",
+        "value": "aipoch/open-science",
+        "note": "与 figure-style 同包；本地副本未声明上游，来源状态同上"
+      },
+      "keywords": [
+        "多面板",
+        "组图",
+        "panel",
+        "compose",
+        "figure"
+      ],
+      "tag": {
+        "type": "unrecorded",
+        "value": ""
+      },
+      "depends_on": [
+        "figure-style"
+      ],
+      "combine": [
+        "figure-style",
+        "paper-narrative"
+      ],
+      "serves": [
+        "figure_report"
+      ]
     },
     "scientific-figure-making": {
       "kind": "skill",
-      "purpose": "figures4papers house look for matplotlib figures (CC BY-NC 4.0).",
-      "serves": ["figure_report"],
-      "substitutes": ["figure-style"]
+      "purpose": "figures4papers house look for matplotlib figures.",
+      "source": {
+        "type": "github_repo",
+        "value": "https://github.com/ChenLiu-1996/figures4papers",
+        "note": "skill 自带 LICENSE-CC-BY-NC-4.0；非商用。上游仓库本身未取原文核对"
+      },
+      "keywords": [
+        "matplotlib",
+        "figures4papers",
+        "风格",
+        "house style"
+      ],
+      "tag": {
+        "type": "unrecorded",
+        "value": ""
+      },
+      "depends_on": [],
+      "combine": [
+        "figure-style"
+      ],
+      "serves": [
+        "figure_report"
+      ]
     },
     "baoyu-dataviz": {
       "kind": "skill",
       "purpose": "Chart selection and styling for quantitative data.",
-      "serves": ["quantitative_analysis"],
-      "substitutes": ["figure-style"]
+      "source": {
+        "type": "adapted_from",
+        "value": "unrecorded",
+        "note": "本地副本未声明作者或许可，未核实来源"
+      },
+      "keywords": [
+        "图表",
+        "配色",
+        "dataviz",
+        "chart",
+        "KPI"
+      ],
+      "tag": {
+        "type": "unrecorded",
+        "value": ""
+      },
+      "depends_on": [],
+      "combine": [
+        "figure-style"
+      ],
+      "serves": [
+        "quantitative_analysis"
+      ]
     },
     "paper-narrative": {
       "kind": "skill",
       "purpose": "Order and frame a whole paper's figure arc.",
-      "serves": ["figure_report"],
-      "substitutes": []
+      "source": {
+        "type": "adapted_from",
+        "value": "unrecorded",
+        "note": "frontmatter 声明 Apache-2.0，未声明作者或仓库"
+      },
+      "keywords": [
+        "论文",
+        "叙事",
+        "figure arc",
+        "paper",
+        "story"
+      ],
+      "tag": {
+        "type": "unrecorded",
+        "value": ""
+      },
+      "depends_on": [
+        "figure-composer"
+      ],
+      "combine": [
+        "figure-composer"
+      ],
+      "serves": [
+        "figure_report"
+      ]
+    },
+    "humanizer": {
+      "kind": "skill",
+      "purpose": "Rewrite generated prose so it reads as written by a person; used when preparing text-type records and report copy.",
+      "source": {
+        "type": "adapted_from",
+        "value": "unrecorded",
+        "note": "frontmatter 声明 MIT，未声明作者或仓库"
+      },
+      "keywords": [
+        "文字",
+        "行文",
+        "措辞",
+        "摘要",
+        "prose",
+        "wording",
+        "readability"
+      ],
+      "tag": {
+        "type": "unrecorded",
+        "value": ""
+      },
+      "depends_on": [],
+      "combine": [
+        "levin-figure-reviewer"
+      ],
+      "serves": [
+        "text_composition",
+        "literature_review"
+      ]
+    },
+    "pdf": {
+      "kind": "skill",
+      "purpose": "Read, create, inspect and verify PDF files where visual layout matters.",
+      "source": {
+        "type": "built_in",
+        "value": "bundled-skills",
+        "note": "已核对：位于 app 的 Contents/Resources/bundled-skills 内"
+      },
+      "keywords": [
+        "pdf",
+        "抽取",
+        "渲染",
+        "版式"
+      ],
+      "tag": {
+        "type": "unrecorded",
+        "value": ""
+      },
+      "depends_on": [],
+      "combine": [],
+      "serves": [
+        "literature_review",
+        "figure_report"
+      ]
     },
     "gromacs": {
       "kind": "plugin",
       "purpose": "Run MD prep, minimisation, equilibration, production and analyses.",
-      "serves": ["md_simulation"],
-      "substitutes": []
+      "source": {
+        "type": "built_in",
+        "value": "levin plugin",
+        "note": "以插件形态随 Levin 分发；bundled-skills 只收录 skill，故此处未在该目录核对"
+      },
+      "keywords": [
+        "md",
+        "gromacs",
+        "分子动力学",
+        "轨迹",
+        "系综"
+      ],
+      "tag": {
+        "type": "unrecorded",
+        "value": ""
+      },
+      "depends_on": [],
+      "combine": [],
+      "serves": [
+        "md_simulation"
+      ]
+    },
+    "levin-figure-reviewer": {
+      "kind": "skill",
+      "purpose": "Independent legibility review of shipped figures and report pages.",
+      "source": {
+        "type": "adapted_from",
+        "value": "Levin 本机编写",
+        "note": "随 levin-research-notebook 一同维护的技能，独立 worker 使用"
+      },
+      "keywords": [
+        "可读性",
+        "审读",
+        "legibility",
+        "review",
+        "排版"
+      ],
+      "tag": {
+        "type": "unrecorded",
+        "value": ""
+      },
+      "depends_on": [],
+      "combine": [
+        "humanizer",
+        "figure-style"
+      ],
+      "serves": [
+        "text_composition",
+        "figure_report"
+      ]
     }
   },
   "intents": {
     "molecular_visualization": {
       "label": "分子结构可视化",
       "require_score": 2,
-      "terms": ["结构", "蛋白", "复合物", "晶体", "pdb", "cif", "界面", "残基", "口袋", "结合位点",
-                "structure", "protein", "complex", "residue", "interface", "pocket"],
-      "required_any": [["pymol-visualization", "levin-molstar-presentation"]],
-      "recommended": ["figure-style"]
+      "terms": [
+        "结构",
+        "蛋白",
+        "复合物",
+        "晶体",
+        "pdb",
+        "cif",
+        "界面",
+        "残基",
+        "口袋",
+        "结合位点",
+        "structure",
+        "protein",
+        "complex",
+        "residue",
+        "interface",
+        "pocket"
+      ],
+      "required_any": [
+        [
+          "pymol-visualization",
+          "levin-molstar-presentation"
+        ]
+      ],
+      "recommended": [
+        "figure-style"
+      ]
     },
     "md_simulation": {
       "label": "分子动力学与系综",
       "require_score": 2,
-      "terms": ["分子动力学", "gromacs", "amber", "轨迹", "trajectory", "xtc", "tpr",
-                "minimis", "equilibrat", "力场", "force field", "pmemd"],
-      "required_any": [["gromacs"]],
-      "recommended": ["figure-style"]
+      "terms": [
+        "分子动力学",
+        "gromacs",
+        "amber",
+        "轨迹",
+        "trajectory",
+        "xtc",
+        "tpr",
+        "minimis",
+        "equilibrat",
+        "力场",
+        "force field",
+        "pmemd"
+      ],
+      "required_any": [
+        [
+          "gromacs"
+        ]
+      ],
+      "recommended": [
+        "figure-style"
+      ]
     },
     "quantitative_analysis": {
       "label": "定量分析与统计",
       "require_score": 2,
-      "terms": ["统计", "相关", "回归", "分布", "pca", "聚类", "误差", "置信", "显著性",
-                "correlation", "regression", "distribution", "statistics", "significance"],
+      "terms": [
+        "统计",
+        "相关",
+        "回归",
+        "分布",
+        "pca",
+        "聚类",
+        "误差",
+        "置信",
+        "显著性",
+        "correlation",
+        "regression",
+        "distribution",
+        "statistics",
+        "significance"
+      ],
       "required_any": [],
-      "recommended": ["figure-style", "baoyu-dataviz"]
+      "recommended": [
+        "figure-style",
+        "baoyu-dataviz"
+      ]
     },
     "figure_report": {
       "label": "成图与报告交付",
       "require_score": 2,
-      "terms": ["报告", "图", "可视化", "汇报", "论文", "排版", "figure", "report", "plot",
-                "visualis", "visualiz", "manuscript"],
+      "terms": [
+        "报告",
+        "图",
+        "可视化",
+        "汇报",
+        "论文",
+        "排版",
+        "figure",
+        "report",
+        "plot",
+        "visualis",
+        "visualiz",
+        "manuscript"
+      ],
       "required_any": [],
-      "recommended": ["figure-style", "figure-composer"]
+      "recommended": [
+        "figure-style",
+        "figure-composer",
+        "levin-figure-reviewer"
+      ]
+    },
+    "text_composition": {
+      "label": "文本撰写与行文",
+      "require_score": 2,
+      "terms": [
+        "撰写",
+        "行文",
+        "措辞",
+        "可读性",
+        "摘要",
+        "叙述",
+        "prose",
+        "wording",
+        "readability",
+        "rewrite"
+      ],
+      "required_any": [],
+      "recommended": [
+        "humanizer"
+      ]
     },
     "literature_review": {
       "label": "文献调研",
       "require_score": 2,
-      "terms": ["文献", "综述", "引用", "doi", "bibtex", "literature", "review", "citation"],
+      "terms": [
+        "文献",
+        "综述",
+        "引用",
+        "doi",
+        "bibtex",
+        "literature",
+        "review",
+        "citation"
+      ],
       "required_any": [],
-      "recommended": []
+      "recommended": [
+        "pdf",
+        "humanizer"
+      ]
     }
   }
 }

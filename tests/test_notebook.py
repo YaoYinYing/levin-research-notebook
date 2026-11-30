@@ -1253,7 +1253,10 @@ class RecordModelTests(unittest.TestCase):
         catalog = self.workspace / 'levin_notebook' / 'capabilities.json'
         data = json.loads(catalog.read_text(encoding='utf-8'))
         data['components']['lab-viewer'] = {'kind': 'skill', 'purpose': 'in-house viewer',
-                                            'serves': ['molecular_visualization'], 'substitutes': []}
+                                            'serves': ['molecular_visualization'],
+                                            'source': {'type': 'unrecorded', 'value': ''},
+                                            'keywords': ['viewer'], 'tag': {'type': 'unrecorded', 'value': ''},
+                                            'depends_on': [], 'combine': []}
         data['intents']['molecular_visualization']['required_any'] = [['lab-viewer']]
         catalog.write_text(json.dumps(data, ensure_ascii=False), encoding='utf-8')
         eid = self.n.init('struct3', 'a', '界面结构', '分析蛋白界面残基与口袋')['experiment_id']

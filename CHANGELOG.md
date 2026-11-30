@@ -34,6 +34,37 @@ recorded under `0.11.9`, which is the release that shipped it.
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-11-30
+
+The catalog grew the fields a record actually needs to be reproducible, and lost one that duplicated
+what intents already express.
+
+### Added
+- Capability:
+  - per component: `source {type, value, note}` where type is `github_repo` / `adapted_from` /
+    `built_in` / `unrecorded`; `keywords`; `tag {type, value}` with `version` / `tag` / `commit` /
+    `branch` / `unrecorded`; `depends_on`; `combine`.
+  - `unrecorded` is a first-class source: guessing an origin is worse than admitting it is unknown,
+    because a record citing the component inherits the claim. Every uncertain entry says what *was*
+    checked in its note.
+  - `humanizer` for text-type records, plus the `text_composition` intent that recommends it, and the
+    built-ins actually verified in the app bundle (`pdf`, `levin-molstar-macro-creator`).
+
+### Changed
+- Capability:
+  - `substitutes` removed from components. Substitutability was already expressed by each intent's
+    `required_any` groups; the per-component key duplicated it and could disagree with them. The
+    `substitute` **tier** is still computed at plan time from installed members of those groups.
+
+### Fixed
+- Capability:
+  - the validator now rejects `depends_on` / `combine` that name a component the catalog does not
+    define — the dangling `humanizer` → `levin-figure-reviewer` reference it caught on the first run is
+    why that component is now in the catalog.
+
+### Tests
+- 241 cases; the catalog-edit test now exercises the v2 field set.
+
 ## [0.20.0] - 2026-11-30
 
 The capability catalog stopped being code. Adding the viewer your lab actually uses should not mean
