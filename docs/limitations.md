@@ -37,18 +37,20 @@ loud — `preflight.fonts.cjk_available` and `report.fonts.notes` — but "desig
 
 ## The test suite's own gaps
 
-Run at this session: `Ran 161 tests … OK` on macOS with every runtime dependency plus `pypdf`
-present. The repository's committed state at `0.11.5` has 156 cases. Two caveats:
+Local verification on 2026-11-30: 254 tests passed on macOS using the development requirements and
+a resolved scratch path. This includes regression cases for input refresh, accepted-figure delivery,
+excluded evidence and shared knowledge ancestors. It does not validate real HPC replay or long-term
+research workflows. Test setup still has these requirements:
 
-- **`pypdf` is optional in the design but not in practice for a clean run.** Six `test_reporting.py`
-  cases read a page through a `reader()` helper that calls `skipTest` without it, while
-  `test_notebook.py::test_finalize_pdf_replay_and_report_integrity` imports `PdfReader` unguarded and
-  therefore **errors**. On a host without `pypdf` the suite reports `FAILED (errors=1, skipped=6)`,
-  which reads as a real failure. Verified by running the release suite in the plugin's own managed
-  environment, which does not ship `pypdf`.
+- **`pypdf` is a development requirement.** Some reporting cases skip without it, while notebook
+  delivery tests import it directly and fail. The managed plugin runtime need not ship it; install
+  `.github/requirements-ci.txt` in a separate development environment.
 - **The suite needs the vendored SDK.** `tests/test_schema_surface.py` imports
   `mcp/runner/plugin_spec.py`, which imports `levin_plugin_sdk` from `.levin-plugin/vendor/`, which is
   gitignored. A fresh clone without `creator compile` fails one test for that reason alone.
+- **Scratch overrides must use resolved paths.** On macOS `/tmp` is an alias for `/private/tmp`;
+  passing the alias through `NOTEBOOK_TEST_SCRATCH` fails three literal-path assertions even though
+  the notebook resolves to the same directory. The default temporary directory avoids that mismatch.
 
 ## Renderer limitations
 
@@ -80,6 +82,9 @@ These are behaviours, not bugs, but each has surprised someone:
   key out of a manifest; it will not be there.
 - **There is no unregister.** Artifacts, runs and checkpoints accumulate; re-registering the same
   location+role refreshes in place, but nothing removes an entry.
+- **Mutable evidence is not pinned per claim.** `raw`/`input` checksums cannot be replaced, but scripts,
+  figures and derived outputs may still refresh under their existing ids. Prior manifests retain the
+  old metadata; checkpoints do not store a separate `(artifact id, revision, checksum)` binding.
 - **`derived_from` and `implementer` cannot be corrected after `init`** — only backfilled when empty.
   A wrong `implementer` needs a new `task_id`.
 - **The supersede path is narrow by design.** `conclusion`, `observation` and `method` can be

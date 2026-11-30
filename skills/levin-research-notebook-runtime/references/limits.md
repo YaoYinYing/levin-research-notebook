@@ -54,8 +54,9 @@ Behaviour that is documented where it is used, not here:
 - One manifest at most 2 MB, 500 artifacts/runs/checkpoints each; index at most 10,000 records.
   Split campaigns into experiments. Index responses default to 100 with explicit offset/limit.
 - At most 64 MiB hashed per registration and 64 MiB total per validation. Validation spends that
-  budget on the smallest files first, so one large trajectory cannot leave every figure unverified;
-  a skipped check is a warning, never a pass. Large files remain referenced in place; a supplied
+  budget on the smallest files first; final-readiness checks prioritize accepted figures before other
+  files. A skipped check is a warning, and an accepted figure that cannot be verified blocks
+  finalization (see [finalize](finalize.md)). Large files remain referenced in place; a supplied
   digest is labeled `supplied_unverified`. External references are never fetched. Warnings mean
   incomplete verification, not missing evidence proof.
 - Foreground PDF: at most 200,000 characters, 20 figures and 500 pages. No external process,
@@ -85,9 +86,9 @@ Behaviour that is documented where it is used, not here:
   a full-text index; there is no ranking, and results carry summary fields only.
 - Re-registering the same location with the same role refreshes that artifact entry (checksum,
   availability, description, links) in place and records `revision N+1`, including a raw entry
-  recorded while the file was absent; different roles stay separate records. A raw entry whose
-  recorded checksum differs from the file is never refreshed: the change is rejected and the
-  original record is retained. A changed checksum on a `figure`/`derived` entry is a warning that
+  recorded while the file was absent; different roles stay separate records. A `raw`/`input` entry
+  whose recorded checksum differs from the file, or cannot be re-established, is never refreshed:
+  the change is rejected and the original record is retained. A changed checksum on a `figure`/`derived` entry is a warning that
   names both repairs; on `raw`/`input` it stays an error. To retire an obsolete artifact pass
   `retired: true`, or register its replacement with `supersedes` — a retired entry keeps its
   history and is exempt from file-existence and checksum checks.

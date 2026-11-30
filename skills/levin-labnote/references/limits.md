@@ -17,7 +17,8 @@
 
 - 单份 manifest ≤ 2 MB，artifacts/runs/checkpoints 各 ≤ 500，index 最多 10,000 条记录。
 - 单次注册与单次校验的哈希预算各 64 MiB；更大的文件引用在案、不哈希，自带摘要标
-  `supplied_unverified`。外部引用永不被抓取。
+  `supplied_unverified`。final-readiness 优先核实已接受的图；无法核实则阻断收尾，细节见
+  [finalize](finalize.md)。外部引用永不被抓取。
 - 报告：≤ 200,000 字符、≤ 20 张图、≤ 500 页。每次 finalize 都是前台同步完成，没有排队。
 - `index` 是每记录 haystack 上的子串 AND（≤ 8 词、200k 字符截断），无排序、无全文索引，
   行里只有身份字段。
@@ -51,7 +52,8 @@
   manifest 可能早于生成 `record.md`/`index.md`；下一次授权变更会刷新视图。不要自动回滚到旧
   manifest，也不要删 scratch。
 - 同一位置+同一角色重登记会就地刷新（校验和、可用性、描述、链接），包括当初文件不存在时登记
-  的 raw 条目；不同角色是不同记录。raw 的校验和不同则拒绝刷新。**没有**取消登记的工具。
+  的 raw/input 条目；不同角色是不同记录。raw/input 已有校验和后，摘要不同或无法重新核实
+  都拒绝刷新。**没有**取消登记的工具。
 - 只有一次成功的 finalize 会被 `request_id` 记住；被 blocked 或渲染失败的尝试不消耗 id。
 - 报告是每次尝试一个快照目录，包括 blocked 的（只有源码没有 PDF）。`render_state=failed`/
   `blocked` 都不是完成；可编辑源码会保留。

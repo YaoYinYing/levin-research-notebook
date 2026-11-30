@@ -81,8 +81,9 @@ Provenance fields:
   re-register the same location and role once it exists and the entry refreshes in place.
 - Paths outside `workspace_dir`, or scheme URLs (`ssh://`, `s3://`, `https://`, `slurm://`), are
   accepted but warned as non-portable, and are **never contacted**.
-- A `raw` entry whose recorded checksum no longer matches is rejected; restore the bytes or use a new
-  `task_id`.
+- A `raw` or `input` entry whose recorded checksum no longer matches is rejected, including attempts
+  to refresh a missing or unverified file. Restore the recorded bytes; put changed input at a new
+  location and register it separately so earlier conclusions keep their original evidence.
 - `role=figure` needs a producing `run_id`. Omit `input_ids` and `script_id` and they are inherited from
   that run; a figure with no run at all is rejected, because a picture without provenance is decoration.
 

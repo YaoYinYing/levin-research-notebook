@@ -6,7 +6,7 @@ Everything else is someone else's job.
 
 ## The shape
 
-`levin-research-notebook` is a Levin plugin with eight `research_record_*` MCP tools. Each mutates
+`levin-research-notebook` is a Levin plugin with record and cross-record knowledge tools. Records use
 one canonical `manifest.json` per experiment under `<workspace>/levin_notebook/`, plus a ReportLab
 renderer that turns the manifest into an editable Markdown/Quarto/LaTeX source and a fixed-layout
 PDF. Compute stays where it already runs — a Levin Job, Slurm, your laptop — and this plugin records
@@ -52,7 +52,7 @@ the renderer's no-network claim is asserted by patching `urlopen`/`os.system` in
 
 - **Not run science.** No subprocess, no scheduler, no code execution anywhere in the tool path.
 - **Not overwrite originals.** `raw`/`input` artifacts are referenced and hashed in place; a changed
-  raw file is *rejected* rather than silently re-registered.
+  checksum is *rejected* rather than silently re-registered, and an existing checksum cannot be cleared.
 - **Not fetch external references.** `ssh://`, `s3://`, `https://` are recorded and never contacted;
   they stay `external_unverified`.
 - **Not delete automatically.** Scratch is retained, prior manifests are kept, and only an explicit

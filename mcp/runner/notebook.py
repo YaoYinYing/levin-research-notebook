@@ -18,6 +18,7 @@ BLOCKING_UNIT_CODES = ('dimension_mismatch','unparsable_unit','missing_unit',
                        # reads as 22.6 Å. Opt out per quantity with unit_acknowledged.
                        'unit_scale','unknown_quantity','unparsable_dimension')
 HASH_BUDGET = 64 * 1024 * 1024
+PDF_FIGURE_SUFFIXES = ('.png', '.jpg', '.jpeg')
 LARGE_COPY_BYTES = 64 * 1024 * 1024
 LIGHT_OUTPUT_BYTES = 64 * 1024 * 1024
 USAGE_CAP = 200000
@@ -547,7 +548,11 @@ class Notebook:
             existing=None
             for old in m['artifacts']:
                 if old['location']==location and old['role']==artifact['role']:
-                    if old['role']=='raw' and old['sha256'] and sha and sha!=old['sha256']: raise NotebookError('Raw evidence changed; original record retained')
+                    if (old['role'] in ('raw','input') and old['sha256'] and
+                            (sha!=old['sha256'] or (old['checksum_origin']=='computed' and origin!='computed'))):
+                        raise NotebookError(old['role'].capitalize()+' evidence changed; original record retained. '
+                                            'Restore the recorded bytes and register new input at a different location; '
+                                            'a missing or unverified file cannot replace recorded evidence either')
                     existing=old
             # An alias that resolves to two different artifacts is worse than a missing
             # one: the lookup silently picks the first, so a citation points at the wrong
@@ -570,7 +575,7 @@ class Notebook:
                 if target['id']==(existing or {}).get('id'):
                     raise NotebookError('an artifact cannot supersede itself')
                 supersedes=target['id']
-            if existing is not None and (existing['role'] != 'raw' or not existing['sha256'] or existing['sha256'] == sha):
+            if existing is not None:
                 # A regenerated figure is a normal scientific event. Counting the times the
                 # bytes were re-registered, and reporting the aliases a caller asked to
                 # change, keeps that distinguishable from tampering.
@@ -679,19 +684,22 @@ class Notebook:
         live_runs=[r for r in m['runs'] if not r.get('excluded')]
         live_checkpoints=[c for c in m['checkpoints'] if not c.get('excluded')]
         arts={a['id']:a for a in shown}; runs={r['id']:r for r in live_runs}
-        if len(arts)!=len(m['artifacts']) or len(runs)!=len(m['runs']): errors.append('Duplicate evidence identifiers')
+        if (len({a['id'] for a in m['artifacts']})!=len(m['artifacts']) or
+                len({r['id'] for r in m['runs']})!=len(m['runs'])):
+            errors.append('Duplicate evidence identifiers')
         # Decide which files get re-hashed before the structural loop runs. The budget used
         # to be spent in manifest order, so one large trajectory could consume all 64 MiB
         # and leave every figure unverified while the record still reported valid.
         plan={}
         candidates=[]
+        accepted=set((m.get('visualization') or {}).get('figure_ids') or []) if final else set()
         for a in shown:
             if a.get('retired') or not a['sha256']: continue
             try: _,_,path=self.location(a['location'])
             except Exception: continue
             if path is None or not path.is_file(): continue
             candidates.append((path.stat().st_size, a['id'], path, a['sha256']))
-        for size, aid, path, recorded in sorted(candidates, key=lambda item: (item[0], item[1])):
+        for size, aid, path, recorded in sorted(candidates, key=lambda item: (item[1] not in accepted, item[0], item[1])):
             if size<=budget:
                 budget-=size
                 plan[aid]=None if digest(path)==recorded else 'mismatch'
@@ -778,8 +786,27 @@ class Notebook:
             if v is None: errors.append('Visualization assessment required')
             else:
                 if v['beneficial'] and not v['figure_ids']: errors.append('Visualization justified but no accepted figure registered')
-                for a in v['figure_ids']:
-                    if a not in arts or arts[a]['role']!='figure': errors.append('Visualization references invalid figure')
+                for aid in v['figure_ids']:
+                    if aid not in arts or arts[aid]['role']!='figure':
+                        errors.append('Visualization references invalid figure')
+                        continue
+                    a=arts[aid]
+                    if a.get('retired'):
+                        errors.append(f'{aid}: accepted figure is retired; accept its replacement instead')
+                        continue
+                    try: _,_,path=self.location(a['location'])
+                    except NotebookError: continue  # The artifact loop already reports the invalid location.
+                    if path is None or not path.is_file():
+                        errors.append(f'{aid}: accepted figure needs a local file for PDF embedding')
+                    elif path.suffix.lower() not in PDF_FIGURE_SUFFIXES:
+                        errors.append(f'{aid}: accepted figure needs a PNG/JPEG preview for PDF embedding')
+                    elif not a['sha256']:
+                        errors.append(f'{aid}: accepted figure has no recorded checksum; re-register a local PNG/JPEG preview')
+                    elif plan.get(aid)=='mismatch':
+                        errors.append(f'{aid}: accepted figure changed; re-register it before finalizing')
+                    elif aid not in plan or plan[aid] is not None:
+                        errors.append(f'{aid}: accepted figure could not be verified within the total hash budget; '
+                                      'register smaller PNG/JPEG previews')
                 for entry in v.get('figure_order') or []:
                     ref = entry.get('id') if isinstance(entry, dict) else entry
                     if ref not in v['figure_ids']:
@@ -1034,8 +1061,11 @@ class Notebook:
                     for aid in ordered_ids:
                         a=next(a for a in m['artifacts'] if a['id']==aid)
                         _,_,p=self.location(a['location'])
-                        if p and p.suffix.lower() in ('.png','.jpg','.jpeg') and a['sha256'] and p.stat().st_size<=HASH_BUDGET and digest(p)==a['sha256']:
-                            figures.append(dict(path=str(p),caption=a['description'],artifact_id=aid))
+                        if (p is None or not p.is_file() or p.suffix.lower() not in PDF_FIGURE_SUFFIXES or
+                                not a['sha256'] or p.stat().st_size>HASH_BUDGET or digest(p)!=a['sha256']):
+                            raise NotebookError(f'{aid}: accepted figure became unavailable or changed after validation; '
+                                                're-register it and retry finalization')
+                        figures.append(dict(path=str(p),caption=a['description'],artifact_id=aid))
                     pdf=d/'report.pdf'
                     info=render_report(source,pdf,title=m['title'],figures=figures,
                                        font_profile=font_profile or m.get('font_profile'),

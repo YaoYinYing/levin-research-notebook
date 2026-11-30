@@ -274,6 +274,23 @@ class KnowledgeTests(unittest.TestCase):
         hit = self.k.query(topic='literature')
         self.assertEqual(hit['total'], 0)
 
+    def test_shared_ancestors_are_not_a_derivation_cycle(self):
+        ancestor = self.fact()['knowledge_id']
+        def derive(statement, parents):
+            return self.k.upsert({'agent_id': 'agent-a', 'kind': 'conclusion',
+                                  'statement': statement, 'derived_from': parents,
+                                  'conditions': {'applies_to': 'Synthetic graph test'}})['knowledge_id']
+        left = derive('The first conclusion follows from the shared observation.', [ancestor])
+        right = derive('The second conclusion follows from the shared observation.', [ancestor])
+        derive('The combined conclusion uses both branches of the argument.', [left, right])
+        verdict = self.k.validate()
+        self.assertTrue(verdict['valid'], verdict['errors'])
+        # A genuine back-edge must still be detected after allowing shared ancestors.
+        self.k.upsert({'agent_id': 'agent-a', 'id': ancestor, 'derived_from': [left]})
+        verdict = self.k.validate()
+        self.assertFalse(verdict['valid'])
+        self.assertTrue(any('derived_from contains a cycle' in error for error in verdict['errors']))
+
     def test_id_is_global_across_topics(self):
         made = self.fact()
         with self.assertRaises(Exception) as caught:

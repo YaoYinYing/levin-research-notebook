@@ -180,6 +180,43 @@ class NotebookTests(unittest.TestCase):
         self.assertEqual(before,self.manifest())
         self.assertFalse(self.n.validate(self.eid)['valid'])
 
+    def test_input_refresh_cannot_rebind_an_existing_conclusion(self):
+        target = self.file('measured.csv', 'value\n1\n')
+        artifact = {'role': 'input', 'location': str(target)}
+        aid = self.n.register_artifact(self.eid, artifact)['artifact_id']
+        self.n.checkpoint(self.eid, 'agent-a', 'conclusion', 'The measured value is one.', [aid])
+        before = self.manifest()
+        revisions = set((self.directory / 'revisions').iterdir())
+        target.write_text('value\n999\n', encoding='utf-8')
+        with self.assertRaisesRegex(NotebookError, 'Input evidence changed'):
+            self.n.register_artifact(self.eid, artifact)
+        self.assertEqual(self.manifest(), before)
+        self.assertEqual(set((self.directory / 'revisions').iterdir()), revisions)
+        self.assertFalse(self.n.validate(self.eid)['valid'])
+        target.write_text('value\n1\n', encoding='utf-8')
+        refreshed = self.n.register_artifact(self.eid, artifact)
+        self.assertEqual(refreshed['artifact_id'], aid)
+        self.assertTrue(self.n.validate(self.eid)['valid'])
+
+    def test_raw_and_input_refresh_cannot_erase_a_recorded_checksum(self):
+        from unittest.mock import patch
+        for role in ('raw', 'input'):
+            with self.subTest(role=role):
+                target = self.file(role + '.csv')
+                artifact = {'role': role, 'location': str(target)}
+                recorded = self.n.register_artifact(self.eid, artifact)
+                before = self.manifest()
+                target.unlink()
+                for supplied in (None, recorded['sha256']):
+                    with self.subTest(supplied=supplied), self.assertRaisesRegex(NotebookError, 'evidence changed'):
+                        self.n.register_artifact(self.eid, {**artifact, **({'sha256': supplied} if supplied else {})})
+                    self.assertEqual(self.manifest(), before)
+                target.write_text('changed and now above the hash budget', encoding='utf-8')
+                with patch.object(notebook, 'HASH_BUDGET', 1):
+                    with self.assertRaisesRegex(NotebookError, 'evidence changed'):
+                        self.n.register_artifact(self.eid, {**artifact, 'sha256': recorded['sha256']})
+                self.assertEqual(self.manifest(), before)
+
     def test_raw_and_input_may_not_live_in_scratch(self):
         p=Path(self.initial['scratch_dir'])/'raw.txt'; p.write_text('test', encoding='utf-8')
         for role in ('raw','input'):
@@ -1053,6 +1090,86 @@ class RecordModelTests(unittest.TestCase):
         raw.write_bytes(b'tampered')
         self.assertTrue(any('checksum mismatch' in e for e in self.n.validate(self.eid)['errors']))
 
+    def test_an_accepted_changed_figure_blocks_finalize_until_refreshed(self):
+        from PIL import Image
+        from pypdf import PdfReader
+        run = self.figure_run()
+        target = self.png('accepted.png')
+        artifact = {'role': 'figure', 'location': str(target), 'description': 'Accepted result', 'run_id': run}
+        aid = self.n.register_artifact(self.eid, artifact)['artifact_id']
+        self.n.checkpoint(self.eid, 'a', 'observation', 'Measured result shown in the accepted figure.', [aid])
+        visual = {'beneficial': True, 'reason': 'Shows the measured result', 'figure_ids': [aid], 'reviewed_by': 'reviewer'}
+        first = self.n.finalize(self.eid, 'success', 'Supported', 'Synthetic only', visual)
+        self.assertTrue(first['finalized'])
+        Image.new('RGB', (400, 200), 'red').save(target)
+        readiness = self.n.validate(self.eid)['final_readiness']
+        self.assertFalse(readiness['valid'])
+        self.assertTrue(any(aid in error and 'accepted figure' in error for error in readiness['errors']))
+        blocked = self.n.finalize(self.eid, 'success', 'Supported', 'Synthetic only', visual, request_id='accepted-retry')
+        self.assertFalse(blocked['finalized'])
+        self.assertEqual(blocked['report']['render_state'], 'blocked')
+        self.assertIsNone(blocked['report']['pdf_path'])
+        self.assertNotIn('accepted-retry', self.n._load(self.eid)['requests'])
+        self.n.register_artifact(self.eid, artifact)
+        done = self.n.finalize(self.eid, 'success', 'Supported', 'Synthetic only', visual, request_id='accepted-retry')
+        self.assertTrue(done['finalized'])
+        pdf = PdfReader(self.workspace / done['report']['pdf_path'])
+        self.assertEqual(sum(len(page.images) for page in pdf.pages), 1)
+
+    def test_accepted_figures_must_be_live_verified_local_raster_files(self):
+        from unittest.mock import patch
+        run = self.figure_run()
+        target = self.png('local.png')
+        aid = self.n.register_artifact(self.eid, {'role': 'figure', 'location': str(target),
+                                                'description': 'Accepted result', 'run_id': run})['artifact_id']
+        self.n.checkpoint(self.eid, 'a', 'observation', 'Measured result shown in the figure.', [aid])
+        base = self.n._load(self.eid)
+        base['execution_status'] = 'success'
+        base['interpretation'] = 'Supported'
+        base['limitations'] = 'Synthetic only'
+        base['visualization'] = {'beneficial': True, 'reason': 'Shows the result',
+                                 'figure_ids': [aid], 'reviewed_by': 'reviewer'}
+        svg = self.write('vector.svg', b'<svg xmlns="http://www.w3.org/2000/svg"/>')
+        cases = [
+            {'location': 'https://example.org/figure.png'},
+            {'location': str(svg)},
+            {'sha256': None},
+            {'retired': True},
+        ]
+        for fields in cases:
+            with self.subTest(fields=fields):
+                manifest = copy.deepcopy(base)
+                next(a for a in manifest['artifacts'] if a['id'] == aid).update(fields)
+                verdict = self.n.validate_manifest(manifest, final=True)
+                self.assertFalse(verdict['valid'])
+                self.assertTrue(any(aid in error and 'accepted figure' in error for error in verdict['errors']), verdict)
+        with patch.object(notebook, 'HASH_BUDGET', target.stat().st_size - 1):
+            verdict = self.n.validate_manifest(base, final=True)
+        self.assertFalse(verdict['valid'])
+        self.assertTrue(any(aid in error and 'accepted figure' in error for error in verdict['errors']), verdict)
+
+    def test_accepted_figure_changed_after_validation_cannot_be_silently_omitted(self):
+        from unittest.mock import patch
+        run = self.figure_run()
+        target = self.png('race.png')
+        aid = self.n.register_artifact(self.eid, {'role': 'figure', 'location': str(target),
+                                                'description': 'Accepted result', 'run_id': run})['artifact_id']
+        self.n.checkpoint(self.eid, 'a', 'observation', 'Measured result shown in the figure.', [aid])
+        validate = self.n.validate_manifest
+        def validate_then_change(manifest, final=False):
+            verdict = validate(manifest, final=final)
+            if final:
+                target.write_bytes(b'changed after validation')
+            return verdict
+        with patch.object(self.n, 'validate_manifest', side_effect=validate_then_change):
+            done = self.n.finalize(self.eid, 'success', 'Supported', 'Synthetic only',
+                                   {'beneficial': True, 'reason': 'Shows the result',
+                                    'figure_ids': [aid], 'reviewed_by': 'reviewer'})
+        self.assertFalse(done['finalized'])
+        self.assertEqual(done['report']['render_state'], 'failed')
+        self.assertIsNone(done['report']['pdf_path'])
+        self.assertIn(aid, done['report']['error'])
+
     def test_retiring_an_artifact_clears_its_errors(self):
         run = self.figure_run()
         figure = self.write('stale.png')
@@ -1466,6 +1583,26 @@ class RecordModelTests(unittest.TestCase):
             self.n.register_artifact(self.eid, {'role': 'figure', 'location': str(self.write('f.png')),
                                                 'description': 'plot', 'run_id': run, 'input_ids': [ghost]})
         self.assertIn('Unknown artifact input reference', str(caught.exception))
+
+    def test_excluded_artifacts_and_runs_do_not_prevent_finalize(self):
+        run = self.n.register_run(self.eid, {'backend': 'local', 'execution_status': 'success',
+                                            'command': 'python tooling_probe.py',
+                                            'environment': {'python': '3.11'}})['run_id']
+        artifact = self.n.register_artifact(self.eid, {'role': 'log', 'location': str(self.write('probe.log')),
+                                                      'description': 'Recorder debug log'})['artifact_id']
+        self.n.checkpoint(self.eid, 'a', 'method', 'Ran the actual scientific analysis.')
+        for target in (artifact, run):
+            self.n.exclude(self.eid, 'a', [target], 'Recorder debugging outside scientific scope')
+            self.assertTrue(self.n.validate(self.eid)['valid'])
+        manifest = self.n._load(self.eid)
+        manifest['artifacts'].append(copy.deepcopy(manifest['artifacts'][0]))
+        self.assertIn('Duplicate evidence identifiers', self.n.validate_manifest(manifest)['errors'])
+        done = self.n.finalize(self.eid, 'success', 'Inconclusive', 'Synthetic only',
+                               {'beneficial': False, 'reason': 'No quantitative result',
+                                'figure_ids': [], 'reviewed_by': 'reviewer'})
+        self.assertTrue(done['finalized'])
+        for target in (artifact, run):
+            self.assertIn(target, (self.workspace / done['report']['source_path']).read_text(encoding='utf-8'))
 
     def test_evidence_a_live_conclusion_leans_on_cannot_be_set_aside(self):
         run = self.figure_run()

@@ -1,28 +1,31 @@
 # Module map, invariants, and where to change X
 
-Nine Python modules, 3 698 lines, no service and no network. The map below is written for the person
+The Python modules below have no service and no network. This map is written for the person
 about to change behaviour: what each file is responsible for, what it must never do, and which file a
 given change belongs in.
 
 ```
 mcp/runner/
-├── plugin_spec.py     58    the only declaration of tool names + argument schemas
-├── server.py          17    Contract v3 entrypoint; adds the vendored SDK to sys.path
-├── setup_runtime.py   11    runtime install probe; prints the Python version
-├── adapter.py         61    MCP handler → Notebook method; preview handling; error mapping
-├── notebook.py      1375    manifest schema, lifecycle, gates, Markdown view, index, pruning
-├── reporting.py     1255    offline fixed-layout PDF: fonts, layout, tables, figures, math, glyphs
-├── units.py          510    dimensional analysis for recorded quantities (no conversion)
-├── bibtex_index.py   141    .bib / inline BibTeX → reference records; metadata hygiene
-└── latex_export.py   270    generated Markdown → standalone .tex (predictable subset only)
+├── plugin_spec.py     tool declarations + argument schemas
+├── server.py          Contract v3 entrypoint; adds the vendored SDK to sys.path
+├── setup_runtime.py   runtime install probe; prints the Python version
+├── adapter.py         MCP handler → Notebook/Knowledge method; preview handling; error mapping
+├── notebook.py        manifest schema, lifecycle, gates, Markdown view, index, pruning, audit
+├── knowledge.py       topic-based knowledge, evidence references, derivations, validation, export
+├── capabilities.py    component catalog validation, intent detection, installed-component probes
+├── capabilities.default.json  seed for the workspace-owned component catalog
+├── reporting.py       offline PDF: fonts, layout, tables, figures, math, glyphs
+├── units.py           dimensional analysis for recorded quantities (no conversion)
+├── bibtex_index.py    .bib / inline BibTeX → reference records; metadata hygiene
+└── latex_export.py    generated Markdown → standalone .tex (predictable subset only)
 ```
 
 ## Per-module responsibility and invariants
 
 ### `plugin_spec.py` — the schema authority
 
-Declares the plugin and its ten tools (`health`, `preflight`, eight `research_record_*`). One `DEFS`
-list holds each tool's JSON schema, a contract-test fixture, and whether the tool mutates files.
+Declares `preflight`, `research_record_*` and `research_knowledge_*`; the SDK supplies `health`.
+`DEFS` and `KDEFS` hold each family's JSON schemas, contract-test fixtures and mutation flags.
 
 **Invariants.** No behaviour lives here. The mutation flag drives `runtime_contract.effect`
 (`file_mutation` vs `read`) and `permissionClass`; `remote_ssh=False` is the declared deployment
@@ -56,21 +59,22 @@ boundary as a protocol fault rather than a domain error.
 
 ### `notebook.py` — the state machine
 
-The largest module, and the one that owns every rule. Five regions:
+The record lifecycle and its rules. Regions are identified by functions rather than line numbers:
 
-| Region | Lines | Content |
-|---|---|---|
-| constants + schema | 10–178 | `MAX_RECORD`, byte budgets, `SCHEMA` (48 properties), the vague-text blacklist |
-| guard + persistence | 179–250 | `__init__`, `_guard`, `_lock`, `_atomic`, `_dir`, `_load`, `_save`, `_write_index` |
-| lifecycle | 252–530 | `init`, `mutate`, `checkpoint`, `location`, `register_artifact`, `register_run` |
-| gates | 532–648 | `validate_manifest(final=…)`, `validate` |
-| output + queries | 649–890 | `finalize`, `prune_reports`, `index` |
-| Markdown view | 890–1375 | `_stamp`/`_cell` helpers, per-section builders, `_template`, `markdown` |
+| Region | Content |
+|---|---|
+| constants + schema | byte budgets, `SCHEMA`, the vague-text blacklist |
+| guard + persistence | `_guard`, `_lock`, `_atomic`, `_load`, `_save`, `_write_index` |
+| lifecycle | `init`, `mutate`, `checkpoint`, `location`, `register_artifact`, `register_run` |
+| gates | `validate_manifest(final=…)`, `validate` |
+| scope + capabilities | `suspend`, `exclude`, `capabilities`, `confirm_capabilities` |
+| output + queries | `finalize`, `prune_reports`, `prune_revisions`, `audit`, `index` |
+| Markdown view | per-section builders, `_template`, `markdown` |
 
 **Invariants, each with the reason it is not negotiable:**
 
 - **A managed path never escapes the workspace.** `_guard` rejects any path outside `workspace_dir`
-  and any **symlink** on the path (`_guard`, line 189). `Notebook.__init__` additionally rejects a
+  and any **symlink** on the path. `Notebook.__init__` additionally rejects a
   symlinked `levin_notebook/` or `levin_scratch/`. This is not a sandbox against a malicious process
   racing the filesystem; it is a guarantee that a write lands where the record says it does.
 - **The canonical manifest is published atomically, and history is immutable.** `_atomic` writes to
@@ -93,11 +97,14 @@ The largest module, and the one that owns every rule. Five regions:
 - **Omitted ≠ cleared in `finalize`.** `provided[...]` records whether a list/dict argument was
   `None`; only provided ones are assigned. Scalar `purpose`, `environment_location`, `record_type`,
   `font_profile` and `synthesis` use truthiness instead.
-- **Raw evidence is immutable.** Re-registering the same `(location, role)` refreshes the entry in
-  place — except that a `raw` entry whose recorded SHA-256 differs from the file is **rejected** and
-  the existing record is retained (`register_artifact`, line 378). A path that does not exist yet is
-  stored as `availability: missing` and re-registered later in place.
-- **Nothing is deleted except report snapshots, on explicit request.** `prune_reports` keeps at least
+- **Raw and input checksums are immutable.** Re-registering either role rejects a changed or cleared
+  checksum and cannot downgrade a computed checksum to an unverified supplied value. A path initially
+  recorded as missing can still be refreshed when its file appears.
+- **Accepted figures must be deliverable.** Final-readiness prioritizes them within the hash budget
+  and requires live local PNG/JPEG files with matching checksums. Unusable figures block finalization;
+  a change after validation fails rendering instead of silently omitting the accepted figure.
+- **Deletion is explicit.** `prune_revisions` keeps the newest requested snapshots and all preserved
+  human edits. `prune_reports` keeps at least
   one snapshot (newest success, or newest attempt when none succeeded), touches only
   `reports/report-<32hex>/`, and bumps the revision.
 
@@ -108,6 +115,27 @@ The largest module, and the one that owns every rule. Five regions:
 [manifest-and-report](manifest-and-report.md) and
 [`references/report.md`](../skills/levin-research-notebook-runtime/references/report.md) — both name
 the same mapping for different readers.
+
+### `knowledge.py` — reusable findings
+
+Each topic owns a canonical `index.json` and revision snapshots under `levin_knowledge/`. Record
+citations are checked before writes and re-read by `validate`; `catalog.json` and `brief.md` are
+derived views rebuilt after writes. A separate local lock serializes knowledge mutations.
+
+**Invariants.** Knowledge kinds enforce their support and scope rules. Shared upstream evidence is
+allowed in a derivation graph; returning to the active traversal path is a cycle. This is structural
+validation, not a judgement that evidence scientifically supports a statement.
+
+**Change here for:** knowledge kinds, provenance checks, query semantics, derivations or export.
+
+### `capabilities.py` — optional component planning
+
+The packaged JSON seeds a workspace-owned catalog on first use. Intent matching and installed-file
+probes produce a proposal; `Notebook.confirm_capabilities` records the user's decision. Nothing here
+installs software. Edit the workspace copy for local preferences, not the package cache.
+
+**Change here for:** catalog validation, intent matching and probes; edit the default JSON for the
+shipped component inventory.
 
 ### `reporting.py` — offline rendering
 
@@ -194,26 +222,23 @@ into the `.tex` as a comment rather than failing `finalize`, and it never compil
 | change page layout, fonts, table or figure behaviour | `reporting.py` |
 | add a quantity family or unit | `units.py` |
 | change reference parsing | `bibtex_index.py` |
+| change knowledge support rules or derived views | `knowledge.py` |
+| change capability matching or shipped components | `capabilities.py` / `capabilities.default.json` |
 | change what an agent is told to do | `skills/levin-research-notebook-runtime/` |
 | change how a *human* understands the design | `docs/` — see [docs/README](README.md) |
 
 ## The test suite
 
-156 test cases at commit `15195ea` (`0.11.5`), in seven files, standard library only:
+The suite uses `unittest`, the runtime packages and the development dependencies documented in
+[CONTRIBUTING](../CONTRIBUTING.md#running-the-tests):
 
 ```bash
 python -m unittest discover -s tests
 ```
 
-`tests/test_notebook.py` (81) covers the lifecycle, rollback, memoisation, gates and pruning;
-`test_reporting.py` (21) the renderer; `test_units.py` (17) dimensional cases; `test_latex_export.py`
-(13) the TeX subset; `test_schema_surface.py` (12) guards spec↔library agreement; `test_record_types.py`
-(7) the three spines; `test_bibtex_index.py` (5) parsing and merge. Six `test_reporting.py` cases read
-a page through a `reader()` helper that skips when `pypdf` is absent, and one `test_notebook.py` case
-imports `PdfReader` unguarded and therefore errors without it — see [limitations](limitations.md).
-
-Counts are quoted at a commit on purpose: this page is not the authority for them, `grep -c 'def test'
-tests/*.py` is.
+`test_notebook.py` covers records and their gates; `test_knowledge.py` covers reusable findings and
+provenance; the other files cover rendering, units, LaTeX, bibliography, record types and MCP schema
+agreement. The runner's output is the current case count; release counts belong in the changelog.
 
 Tests are the specification of record for the invariants above; when prose and test disagree, the test
 runs and the prose does not.

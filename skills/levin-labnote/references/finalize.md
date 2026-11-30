@@ -43,6 +43,10 @@ research_record_finalize(experiment_id, execution_status, interpretation, limita
 `beneficial:true` 至少要有一个已接受的图 id。图的工作按
 [visualization brief](visualization-agent.md) 交给子代理，科学判断与 `reviewed_by` 留在父级。
 
+`figure_ids` 中每张图都必须是未作废的本地 PNG/JPEG，并在总哈希预算内核实校验和；接受的图优先
+核实。图变化后先重登记；矢量图或远程原图需另登记带溯源的本地小尺寸 PNG/JPEG 预览，并接受该
+预览。不能嵌入的图会阻断 finalize；校验后又变化则渲染失败，不会丢图后仍宣布完成。源码会保留。
+
 ## 怎么读返回值
 
 `ok` 不代表完成。看这几个：

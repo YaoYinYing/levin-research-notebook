@@ -1,13 +1,14 @@
 # Levin Research Notebook
 
-A personal Levin plugin (v0.23.0) that keeps scientific evidence alive past the chat window. It is a
+A personal Levin plugin (v0.23.1) that keeps scientific evidence alive past the chat window. It is a
 **record-lifecycle** plugin over a real filesystem workspace: it records what was done, what produced
 it, and what was concluded. It does **not** run your science — compute stays in Levin Jobs, Slurm, or
 your own process, and this plugin captures their provenance.
 
-Eight `research_record_*` MCP tools mutate one canonical `manifest.json` per experiment; `finalize`
-turns it into an editable Markdown/Quarto/LaTeX source and a fixed-layout PDF. No database, no service,
-no network, no telemetry, no LLM in the write path.
+The `research_record_*` tools maintain one canonical `manifest.json` per experiment;
+`research_knowledge_*` tools keep reusable findings with checked references to those records.
+`finalize` emits editable Markdown/Quarto/LaTeX sources and a fixed-layout PDF. No database, no
+service, no network, no telemetry, no LLM in the write path.
 
 **Start here:** [why this and not an ELN](docs/why-not-an-eln.md) ·
 [the five stages with a real transcript](docs/lifecycle.md) ·
@@ -16,16 +17,17 @@ no network, no telemetry, no LLM in the write path.
 ## Quickstart
 
 The plugin runtime installs five pinned packages (`jsonschema`, `filelock`, `reportlab`, `matplotlib`,
-`bibtexparser`). Two steps get you a working toolchain — `compile` vendors the SDK that the schema test
-imports, and the suite runs on the standard library alone:
+`bibtexparser`). For development, install the test dependencies as well; `compile` vendors the SDK
+that the schema tests import:
 
 ```bash
 node <creator>/scripts/levin-plugin-creator.cjs compile .   # vendors .levin-plugin/ (gitignored)
-python -m unittest discover -s tests                        # 161 cases in the working tree (156 in release 0.11.5)
+uv pip install -r .github/requirements-ci.txt              # inside your development environment
+python -m unittest discover -s tests
 python examples/computational_demo.py --workspace /tmp/notebook-demo
 ```
 
-Counts drift; `grep -c 'def test' tests/*.py` is the authority. The demo is a synthetic Euler-vs-analytic
+The test runner reports the current case count. The demo is a synthetic Euler-vs-analytic
 decay study: raw input → script → run → derived data → figure → method/observation/conclusion
 checkpoints → validate → finalize → index. It writes a real `levin_notebook/` with a 5-page PDF, and
 it is the fastest way to see what the tools actually produce. Why both prerequisites are necessary —
@@ -74,7 +76,7 @@ workspace_dir/
 └── levin_scratch/<task_id>/<agent_id>/          # transient work; never holds raw evidence
 ```
 
-## The eight tools, in one line each
+## The tools, in one line each
 
 Intent only — argument schemas live in [`mcp/runner/plugin_spec.py`](mcp/runner/plugin_spec.py), which
 is the authority and is not restated here.
@@ -108,7 +110,9 @@ convention; the renderer's no-network property is an absence of code, asserted b
 `urlopen` and `os.system`.
 
 - Never overwrites original data — `raw`/`input` files are referenced and hashed in place; a changed
-  raw file is rejected rather than silently re-registered.
+  checksum or an attempt to clear an existing checksum is rejected on re-registration.
+- Never silently omits an accepted figure — every accepted figure must be a live local PNG/JPEG
+  with a verified checksum; an unavailable or changed figure prevents successful finalization.
 - Never fetches an external reference — `ssh://`, `s3://`, `https://` stay `external_unverified`.
 - Never deletes automatically — scratch, old revisions and failed records persist; only an explicit
   `prune_reports` removes report snapshots, and it always keeps one.

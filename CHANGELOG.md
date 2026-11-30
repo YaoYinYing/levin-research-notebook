@@ -34,6 +34,27 @@ recorded under `0.11.9`, which is the release that shipped it.
 
 ## [Unreleased]
 
+## [0.23.1] - 2026-11-30
+
+### Fixed
+- Records:
+  - Re-registering changed `input` evidence is rejected just like changed `raw` evidence, preserving
+    the evidence behind existing conclusions. Neither role can lose its recorded checksum when a
+    file disappears or becomes too large to hash.
+  - Accepted figures must be live local PNG/JPEG files whose checksums were verified within the
+    validation budget. Unsupported, retired, external, unchecked or changed figures block finalization;
+    a figure changed after validation fails rendering instead of being silently omitted from the PDF.
+  - Excluding an artifact or run no longer produces a false duplicate-ID error. Duplicate IDs are
+    still checked across the complete record, including excluded entries.
+- Knowledge:
+  - Shared ancestors in a derivation graph no longer count as a cycle; genuine back-edges still do.
+- Docs:
+  - Updated the module map, test setup, and caller recovery instructions for input and figure checks.
+
+### Tests
+- 254 cases (247 + seven regression cases for evidence refresh, accepted-figure delivery, exclusions
+  and shared knowledge ancestors). All passed locally on macOS; no new multi-host validation claimed.
+
 ## [0.23.0] - 2026-11-30
 
 Figure numbers could not be re-arranged. A real report printed 图 1 over a caption that still said

@@ -36,10 +36,9 @@ environment exists under the Levin application-support directory and can run the
   -m unittest discover -s tests
 ```
 
-Otherwise create an equivalent environment — `uv venv && uv pip install` the five pins — or use any
-Python 3.11 with them importable. Nothing else is required.
-
-Add `pypdf` if you want a clean run; see [Running the tests](#running-the-tests) for why.
+For development, create a Python 3.11 environment and install
+`uv pip install -r .github/requirements-ci.txt`. This includes the runtime pins plus `pypdf` and
+Pillow for the PDF/image regression tests; they do not change the plugin's runtime requirements.
 
 ## Running the tests
 
@@ -48,23 +47,12 @@ node <creator>/scripts/levin-plugin-creator.cjs compile .   # 1. vendor the SDK
 python -m unittest discover -s tests -v                     # 2. the whole suite
 ```
 
-The working tree has 161 cases at the time of writing, 156 of which are in release `0.11.5`;
-`grep -c 'def test' tests/*.py` is the authority, not this paragraph.
+The runner reports the current case count. Both steps are required: `.levin-plugin/` is gitignored,
+and schema tests import `levin_plugin_sdk` from its vendored tree. A fresh clone without `compile`
+fails the schema tests with `ModuleNotFoundError`.
 
-**Both steps are required, and the reason is not obvious.** `.levin-plugin/` is gitignored, so a
-fresh clone has no vendored SDK, and `tests/test_schema_surface.py` imports `plugin_spec.py`, which
-imports `levin_plugin_sdk`. Without `compile` the suite prints `ModuleNotFoundError: No module named
-'levin_plugin_sdk'` and reports `Ran 149 tests … FAILED (errors=1)` — one *error* covering the whole
-schema-surface file, not a skip. Measured on a fresh `git ls-files` export of this working tree
-(161 cases): 149 ran before `compile`, 161 after.
-
-**`pypdf` is optional in the design and not optional for a clean run.**
-`tests/test_notebook.py::test_finalize_pdf_replay_and_report_integrity` imports `PdfReader` inside the
-test body with no guard, so without `pypdf` it **errors**; the six tests in `test_reporting.py` that
-read a page go through a `reader()` helper that calls `skipTest`, so they skip. The plugin's own
-managed environment ships no `pypdf`, and running the release suite there reports exactly
-`Ran 156 tests … FAILED (errors=1, skipped=6)`. If you see that, install `pypdf`; do not go looking
-for a domain bug.
+`pypdf` is a test dependency, not a runtime dependency. Some PDF tests skip without it, while others
+import it directly and fail. Use the development requirements above for a complete run.
 
 Single files, when you are iterating:
 
@@ -76,6 +64,8 @@ python -m unittest tests.test_units -v
 The suite writes scratch workspaces under `$TMPDIR/levin-research-notebook-tests/` and leaves them
 there for inspection; override with `NOTEBOOK_TEST_SCRATCH`. Nothing in the suite touches the network,
 and `tests/test_reporting.py` asserts that by patching `urlopen` and `os.system`.
+Use a resolved path for that override: on macOS `/tmp` aliases `/private/tmp`, and tests comparing
+literal paths can fail if the override uses the alias.
 
 ### The end-to-end demo
 

@@ -60,7 +60,8 @@ register_artifact(..., artifact={"role":"figure","run_id":"run-figs", ...})
 - 文件还不存在就先登记为 `availability: missing`，`validate` 会报；文件出现后重登记同一
   位置+同一角色会**就地刷新**，不产生重复条目。
 - 工作区外路径或 scheme URL 会被接受并告警不可移植，且**永不被访问**。
-- `raw` 的校验和变了会被拒；要改只能恢复字节或换 `task_id`。
+- `raw` / `input` 已有校验和后，内容变化、文件消失或无法重新核实都会拒绝刷新。恢复原字节；
+  新输入放到新位置单独登记，保留旧结论对应的证据。
 - `figure` 必须有产生它的 `run_id`；`input_ids` 与 `script_id` 可从该 run 继承。没有 run 的图
   就是装饰，直接拒。
 

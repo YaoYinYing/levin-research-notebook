@@ -823,16 +823,26 @@ class Knowledge:
                 warnings.append(f'{label}: superseded by {entry["superseded_by"]} but still live; '
                                 'retire it if the replacement is authoritative')
 
-        # A derivation that leads back to itself cannot be followed.
+        # Shared ancestors are valid; only returning to the active path is a cycle.
+        visited = set()
         for start in entries:
-            seen, stack = set(), [start]
+            if start in visited:
+                continue
+            active, stack = set(), [(start, False)]
             while stack:
-                current = stack.pop()
-                if current in seen:
-                    errors.append(f'{start}: derived_from contains a cycle')
-                    break
-                seen.add(current)
-                stack.extend(entries.get(current, {}).get('derived_from') or [])
+                current, leaving = stack.pop()
+                if leaving:
+                    active.remove(current)
+                    visited.add(current)
+                    continue
+                if current in active:
+                    errors.append(f'{current}: derived_from contains a cycle')
+                    continue
+                if current in visited:
+                    continue
+                active.add(current)
+                stack.append((current, True))
+                stack.extend((parent, False) for parent in entries.get(current, {}).get('derived_from') or [])
 
         # Derived files must match the entries they claim to describe.
         try:

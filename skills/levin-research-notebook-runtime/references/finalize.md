@@ -46,6 +46,12 @@ when the answer is no:
 `beneficial: true` requires at least one accepted figure id. Delegate the figure work using
 [the visualization brief](visualization-agent.md); the parent keeps scientific acceptance.
 
+Every id in `figure_ids` must name a non-retired local PNG/JPEG whose checksum can be verified within
+the total hash budget. These figures get verification priority. A changed figure must be re-registered;
+for a vector or remote original, register a small local PNG/JPEG preview with its provenance and accept
+that preview. A figure that cannot be embedded blocks finalization; if it changes after validation,
+the report fails instead of silently dropping it. Editable sources remain available for recovery.
+
 ## Reading the result
 
 `ok` is not completion. Check:
