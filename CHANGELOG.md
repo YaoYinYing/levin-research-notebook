@@ -34,6 +34,17 @@ recorded under `0.11.9`, which is the release that shipped it.
 
 ## [Unreleased]
 
+## [0.18.2] - 2026-11-20
+
+### Fixed
+- Docs:
+  - `docs/figure-skills.md` overstated its evidence. It said the `figure-style` prose appears "verbatim"
+    in four repositories; fetching `aipoch/open-science`'s own `SKILL.md` shows a near-identical but not
+    identical file, and only that one publisher was checked at source. The record now states exactly
+    what was verified (aipoch = Apache-2.0, fetched) and what was not (two listings presenting the same
+    checklist as MIT, seen in search results only). A licensing record must not be stronger than its
+    evidence.
+
 ## [0.18.1] - 2026-11-20
 
 A provenance question with a licensing answer: should the three figure skills be vendored into this

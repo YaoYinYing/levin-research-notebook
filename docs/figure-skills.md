@@ -18,11 +18,18 @@ imports or executes them, and `mcp/runner/` does not reference them.
 ## Why they are not vendored
 
 **1. Authorship of `figure-style` / `figure-composer` cannot be established.**
-The identical prose — same section numbering, same `apply_figure_style()` / `focal_palette()` /
-`strip_with_median()` helper names — appears verbatim in at least four independent public
-repositories, two of which claim Apache-2.0 and two MIT. A file that declares Apache-2.0 in its own
-frontmatter is a declaration, not proof. Vendoring it would put code of unverifiable origin into a
-repository that claims a specific licence.
+The same checklist — same section numbering, same `apply_figure_style()` / `focal_palette()` /
+`strip_with_median()` helper names — circulates under **two different licences**:
+
+- `aipoch/open-science` publishes it as **Apache-2.0** — verified by fetching
+  `resources/skills/figure-style/SKILL.md` from that repository (200, frontmatter `license: Apache-2.0`).
+- Two public listings (`PKU-YuanGroup/openai4s`, `Boom5426/Nature-Paper-Skills`) present the same
+  checklist as **MIT** — seen in search listings only, not fetched at origin.
+
+The installed copy is *not* byte-identical to the aipoch one (different description text, and aipoch
+adds an image-generation paragraph), so it cannot be pinned to that publisher either. Whichever copy
+is installed, its own frontmatter is a declaration, not proof of authorship. Vendoring it would put
+code of unattributable origin into a repository that claims a specific licence.
 
 **2. Both are kernel-dependent.**
 Their `kernel.py` starts with `import host` and their SKILL.md tells the caller to pass
