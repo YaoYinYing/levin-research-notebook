@@ -34,6 +34,29 @@ recorded under `0.11.9`, which is the release that shipped it.
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-11-30
+
+The capability catalog stopped being code. Adding the viewer your lab actually uses should not mean
+forking the plugin, and editing an installed package is pointless — the cache is replaced on upgrade.
+
+### Changed
+- Capability:
+  - the catalog and intent profiles moved from `capabilities.py` into
+    `mcp/runner/capabilities.default.json`, and the **working copy** lives at
+    `<workspace>/levin_notebook/capabilities.json`, seeded from the default on first use and never
+    overwritten afterwards.
+  - the plan reports `catalog.path` and `catalog.seeded`, so a caller can tell a first run from a
+    steady state and knows exactly which file to edit.
+
+### Fixed
+- Capability:
+  - a hand-edited catalog now fails with the file path and the reason instead of a traceback: invalid
+    JSON reports the parse error, and a reference to an undefined component is rejected with the
+    offending id rather than surfacing later as a mysterious "missing" entry.
+
+### Tests
+- 241 cases (237 + seeding, edit-changes-plan, broken-JSON and dangling-reference diagnostics).
+
 ## [0.19.0] - 2026-11-30
 
 Records now declare what they need before they start, instead of discovering a missing viewer halfway

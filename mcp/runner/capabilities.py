@@ -1,13 +1,17 @@
 """Capability catalog: what a record needs, what is installed, and what to do about it.
 
-A record's needs are not knowable from the plugin alone — an MD campaign needs a runner, a structural
-analysis needs a viewer, a figure-heavy report needs figure skills. This module turns "what does this
-record intend to do" into an explicit, tiered list of components, checks which are actually installed,
-and proposes an install plan.
+The catalog itself lives in JSON, not in this module, because it is the part a user edits: adding a
+skill their lab uses, or retiring one, must not require forking the plugin. Two files matter:
 
-It never installs anything. Installation changes the user's machine, so the plugin's job ends at a
-proposal; the agent asks, the user decides, and `confirm_capabilities` records that decision in the
-manifest. A record that silently acquired dependencies is not reproducible.
+    <plugin>/mcp/runner/capabilities.default.json   the shipped default, replaced on upgrade
+    <workspace>/levin_notebook/capabilities.json    the working copy, seeded once, never overwritten
+
+Seeding into the workspace is the whole point: the plugin cache is replaced on every upgrade, so a
+catalog edited there would silently revert. A missing working copy is created from the default on
+first use, and reported as `seeded` so the caller knows where to go and edit.
+
+This module never installs anything. Installation changes the user's machine, so its job ends at a
+proposal; the agent asks, the user decides, and `confirm_capabilities` records that decision.
 
 Tiers, in the user's words:
 
@@ -26,90 +30,10 @@ Modes, recorded verbatim so a reader knows what was agreed:
 """
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
-# One entry per component. `serves` names the intents it helps with; `substitutes` names other
-# components that can take its place when it is absent.
-CATALOG = {
-    'pymol-visualization': {
-        'kind': 'skill', 'purpose': 'Render molecular structures and complexes to publication figures.',
-        'serves': ('molecular_visualization',), 'substitutes': ('levin-molstar-presentation',),
-    },
-    'levin-molstar-presentation': {
-        'kind': 'skill', 'purpose': 'Interactive Mol* scenes and 4K stills for a complex.',
-        'serves': ('molecular_visualization',), 'substitutes': ('pymol-visualization',),
-    },
-    'figure-style': {
-        'kind': 'skill', 'purpose': 'Publication-grade correctness and legibility for one shipped figure.',
-        'serves': ('figure_report', 'quantitative_analysis'), 'substitutes': ('scientific-figure-making',),
-    },
-    'figure-composer': {
-        'kind': 'skill', 'purpose': 'Compose a multi-panel figure that carries one claim.',
-        'serves': ('figure_report',), 'substitutes': (),
-    },
-    'scientific-figure-making': {
-        'kind': 'skill', 'purpose': 'figures4papers house look for matplotlib figures (CC BY-NC 4.0).',
-        'serves': ('figure_report',), 'substitutes': ('figure-style',),
-    },
-    'baoyu-dataviz': {
-        'kind': 'skill', 'purpose': 'Chart selection and styling for quantitative data.',
-        'serves': ('quantitative_analysis',), 'substitutes': ('figure-style',),
-    },
-    'paper-narrative': {
-        'kind': 'skill', 'purpose': 'Order and frame a whole paper\'s figure arc.',
-        'serves': ('figure_report',), 'substitutes': (),
-    },
-    'gromacs': {
-        'kind': 'plugin', 'purpose': 'Run MD prep/minimisation/equilibration/production and analyses.',
-        'serves': ('md_simulation',), 'substitutes': (),
-    },
-}
-
-# Intent profiles. Matching is deliberately dumb and explainable: keyword hits over the record's own
-# text. The plan returns the matched terms so a user can see why a component was proposed, and can
-# override it — an opaque classifier here would be worse than no classifier.
-INTENT_PROFILES = {
-    'molecular_visualization': {
-        'label': '分子结构可视化',
-        'terms': ('结构', '蛋白', '复合物', '晶体', 'pdb', 'cif', '界面', '残基', '口袋', '结合位点',
-                  'structure', 'protein', 'complex', 'residue', 'interface', 'pocket'),
-        'required_any': (('pymol-visualization', 'levin-molstar-presentation'),),
-        'recommended': ('figure-style',),
-        'require_score': 2,
-    },
-    'md_simulation': {
-        'label': '分子动力学与系综',
-        # Only MD-specific tokens. "系综"/"ensemble"/"模拟" also describe conformer ensembles and
-        # generic modelling, and matching them made a pure structure analysis demand a MD runner —
-        # a false positive that asks the user to install something they will never use.
-        'terms': ('分子动力学', 'gromacs', 'amber', '轨迹', 'trajectory', 'xtc', 'tpr',
-                  'minimis', 'equilibrat', '力场', 'force field', 'pmemd'),
-        'required_any': (('gromacs',),),
-        'recommended': ('figure-style',),
-        # A single stray token is not enough to declare something mandatory.
-        'require_score': 2,
-    },
-    'quantitative_analysis': {
-        'label': '定量分析与统计',
-        'terms': ('统计', '相关', '回归', '分布', 'pca', '聚类', '误差', '置信', '显著性',
-                  'correlation', 'regression', 'distribution', 'statistics', 'significance'),
-        'required_any': (),
-        'recommended': ('figure-style', 'baoyu-dataviz'),
-    },
-    'figure_report': {
-        'label': '成图与报告交付',
-        'terms': ('报告', '图', '可视化', '汇报', '论文', '排版', 'figure', 'report', 'plot',
-                  'visualis', 'visualiz', 'manuscript'),
-        'required_any': (),
-        'recommended': ('figure-style', 'figure-composer'),
-    },
-    'literature_review': {
-        'label': '文献调研',
-        'terms': ('文献', '综述', '引用', 'doi', 'bibtex', 'literature', 'review', 'citation'),
-        'required_any': (),
-        'recommended': (),
-    },
-}
+from notebook import NotebookError
 
 MODES = ('required_only', 'recommended', 'conservative', 'custom', 'cancelled')
 MODE_LABELS = {
@@ -119,6 +43,82 @@ MODE_LABELS = {
     'custom': '自定义：由你指定装哪些',
     'cancelled': '取消：不安装任何组件，照现状继续',
 }
+
+DEFAULT_CATALOG = Path(__file__).resolve().parent / 'capabilities.default.json'
+
+
+def _read(path):
+    try:
+        raw = path.read_text(encoding='utf-8')
+    except OSError as error:
+        raise NotebookError(f'capability catalog cannot be read at {path}: {error}')
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError as error:
+        # A hand-edited catalog is the expected case, so the error has to point at the file and line.
+        raise NotebookError(f'capability catalog at {path} is not valid JSON: {error}')
+
+
+def validate_catalog(data, path='capabilities.json'):
+    """Shape and cross-reference check. A catalog that names a component it never defines would
+    otherwise surface as a mysterious 'missing' entry rather than a broken file."""
+    if not isinstance(data, dict):
+        raise NotebookError(f'{path}: top level must be an object with "components" and "intents"')
+    components = data.get('components')
+    intents = data.get('intents')
+    if not isinstance(components, dict) or not components:
+        raise NotebookError(f'{path}: "components" must be a non-empty object')
+    if not isinstance(intents, dict) or not intents:
+        raise NotebookError(f'{path}: "intents" must be a non-empty object')
+    for component_id, meta in components.items():
+        if not isinstance(meta, dict):
+            raise NotebookError(f'{path}: component {component_id!r} must be an object')
+        if meta.get('kind') not in ('skill', 'plugin'):
+            raise NotebookError(f'{path}: component {component_id!r} needs kind "skill" or "plugin"')
+        for key in ('serves', 'substitutes'):
+            value = meta.get(key, [])
+            if not isinstance(value, list):
+                raise NotebookError(f'{path}: component {component_id!r} field {key!r} must be a list')
+        unknown = [c for c in meta.get('substitutes', []) if c not in components]
+        if unknown:
+            raise NotebookError(f'{path}: component {component_id!r} substitutes unknown component(s): '
+                                + ', '.join(unknown))
+    for name, profile in intents.items():
+        if not isinstance(profile, dict):
+            raise NotebookError(f'{path}: intent {name!r} must be an object')
+        terms = profile.get('terms')
+        if not isinstance(terms, list) or not terms:
+            raise NotebookError(f'{path}: intent {name!r} needs a non-empty "terms" list')
+        for group in profile.get('required_any') or []:
+            if not isinstance(group, list) or not group:
+                raise NotebookError(f'{path}: intent {name!r} "required_any" entries must be non-empty lists')
+            unknown = [c for c in group if c not in components]
+            if unknown:
+                raise NotebookError(f'{path}: intent {name!r} requires unknown component(s): ' + ', '.join(unknown))
+        unknown = [c for c in profile.get('recommended') or [] if c not in components]
+        if unknown:
+            raise NotebookError(f'{path}: intent {name!r} recommends unknown component(s): ' + ', '.join(unknown))
+    return {'components': components, 'intents': intents}
+
+
+def load(catalog_path):
+    """Read the working catalog, seeding it from the shipped default when absent.
+
+    Returns (catalog, intents, seeded, path).
+    """
+    path = Path(catalog_path).expanduser()
+    seeded = False
+    if not path.is_file():
+        if not DEFAULT_CATALOG.is_file():
+            raise NotebookError(f'no capability catalog at {path} and no shipped default at {DEFAULT_CATALOG}')
+        data = _read(DEFAULT_CATALOG)
+        validate_catalog(data, str(DEFAULT_CATALOG))
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+        seeded = True
+    data = _read(path)
+    checked = validate_catalog(data, str(path))
+    return checked['components'], checked['intents'], seeded, str(path)
 
 
 def _haystack(manifest):
@@ -130,14 +130,19 @@ def _haystack(manifest):
     return ' '.join(parts).lower()
 
 
-def detect_intents(manifest, limit=3):
-    """Which intents this record's own words point at, with the terms that matched."""
+def detect_intents(manifest, intents, limit=3):
+    """Which intents this record's own words point at, with the terms that matched.
+
+    Keyword matching, deliberately: the plan returns the matched terms so a user can see why a
+    component was proposed and override the tiering. An opaque classifier here would be worse than
+    no classifier, because nobody could argue with it.
+    """
     haystack = _haystack(manifest)
     scored = []
-    for name, profile in INTENT_PROFILES.items():
+    for name, profile in intents.items():
         matched = [term for term in profile['terms'] if term in haystack]
         if matched:
-            scored.append({'intent': name, 'label': profile['label'],
+            scored.append({'intent': name, 'label': profile.get('label') or name,
                            'matched': matched[:8], 'score': len(matched)})
     scored.sort(key=lambda item: (-item['score'], item['intent']))
     return scored[:limit]
@@ -158,67 +163,68 @@ def installed(component_id, kind, skill_roots, plugin_roots):
         base = Path(root).expanduser()
         if (base / component_id).is_dir() and any((base / component_id).iterdir()):
             return True
-        # Cached plugin versions live one level down: <root>/<id>/<version>/
-        if (base / component_id).is_dir():
-            return True
     return False
 
 
-def plan(manifest, skill_roots=(), plugin_roots=()):
+def plan(manifest, skill_roots=(), plugin_roots=(), catalog_path=DEFAULT_CATALOG):
     """Tiered component plan for this record. Read-only; proposes, never installs."""
-    intents = detect_intents(manifest)
+    catalog, intents, seeded, path = load(catalog_path)
+    detected = detect_intents(manifest, intents)
     skill_roots = [str(r) for r in skill_roots if str(r).strip()]
     plugin_roots = [str(r) for r in plugin_roots if str(r).strip()]
-    status = {}
-    for component_id, meta in CATALOG.items():
-        status[component_id] = installed(component_id, meta['kind'], skill_roots, plugin_roots)
+    status = {cid: installed(cid, meta['kind'], skill_roots, plugin_roots)
+              for cid, meta in catalog.items()}
 
-    items, blocking = [], []
-    seen = set()
+    items, blocking, seen = [], [], set()
 
     def add(component_id, tier, intent, via=None):
-        if component_id in seen or component_id not in CATALOG:
+        if component_id in seen or component_id not in catalog:
             return
         seen.add(component_id)
-        meta = CATALOG[component_id]
+        meta = catalog[component_id]
         items.append({'id': component_id, 'kind': meta['kind'], 'tier': tier,
-                      'purpose': meta['purpose'], 'intent': intent,
+                      'purpose': meta.get('purpose', ''), 'intent': intent,
                       'status': 'available' if status[component_id] else 'missing',
                       'substitute_of': via})
 
-    for entry in intents:
-        profile = INTENT_PROFILES[entry['intent']]
-        # One ambiguous word must never turn into a mandatory install.
-        strong = entry['score'] >= profile.get('require_score', 2)
-        for group in (profile['required_any'] if strong else ()):
+    for entry in detected:
+        profile = intents[entry['intent']]
+        # One ambiguous word must never turn into a mandatory install: "系综"/"ensemble" describe
+        # conformer ensembles as well as MD, and matching them once made a structure analysis demand
+        # a GROMACS runner.
+        strong = entry['score'] >= int(profile.get('require_score', 2))
+        for group in (profile.get('required_any') or []) if strong else []:
             available = [c for c in group if status.get(c)]
             if available:
                 add(available[0], 'required', entry['intent'])
             else:
-                # Nothing in the group is installed: name the first as required and record the
-                # alternatives, so the proposal says what would satisfy it rather than one arbitrary id.
                 add(group[0], 'required', entry['intent'])
                 blocking.append({'intent': entry['intent'], 'needs_any_of': list(group),
-                                 'why': f"{INTENT_PROFILES[entry['intent']]['label']} 需要其中至少一个"})
+                                 'why': f"{profile.get('label') or entry['intent']} 需要其中至少一个"})
             for alternative in group[1:]:
                 if status.get(alternative):
                     add(alternative, 'substitute', entry['intent'], via=group[0])
         if not strong:
-            for group in profile['required_any']:
+            for group in profile.get('required_any') or []:
                 add(group[0], 'recommended', entry['intent'])
-        for component_id in profile['recommended']:
+        for component_id in profile.get('recommended') or []:
             add(component_id, 'recommended', entry['intent'])
 
     # Anything installed and related that we did not propose is offered as a substitute, so the
     # conservative mode has something to fall back on.
-    for component_id, meta in CATALOG.items():
+    for component_id, meta in catalog.items():
         if component_id in seen or not status[component_id]:
             continue
-        if any(intent['intent'] in meta['serves'] for intent in intents):
-            add(component_id, 'substitute', next(i['intent'] for i in intents if i['intent'] in meta['serves']))
+        for entry in detected:
+            if entry['intent'] in (meta.get('serves') or []):
+                add(component_id, 'substitute', entry['intent'])
+                break
 
-    return {'intents': intents, 'items': items, 'blocking': blocking,
-            'probe': {'skill_roots': skill_roots, 'plugin_roots': plugin_roots},
+    return {'intents': detected, 'items': items, 'blocking': blocking,
+            'probe': {'skill_roots': skill_roots, 'plugin_roots': plugin_roots, 'catalog_path': path},
+            'catalog': {'path': path, 'seeded': seeded,
+                        'components': len(catalog), 'intents': len(intents),
+                        'editable': 'edit this file to add or retire components; it is never overwritten by a plugin upgrade'},
             'modes': {mode: MODE_LABELS[mode] for mode in MODES},
             'counts': {'required': sum(1 for i in items if i['tier'] == 'required'),
                        'recommended': sum(1 for i in items if i['tier'] == 'recommended'),
@@ -230,7 +236,7 @@ def plan(manifest, skill_roots=(), plugin_roots=()):
 
 def select_for_mode(items, mode, custom_ids=()):
     """Which component ids a mode implies, given the plan. `conservative` installs nothing."""
-    if mode == 'cancelled' or mode == 'conservative':
+    if mode in ('cancelled', 'conservative'):
         return []
     if mode == 'custom':
         allowed = {i['id'] for i in items}
@@ -241,3 +247,9 @@ def select_for_mode(items, mode, custom_ids=()):
         return [i['id'] for i in items
                 if i['tier'] in ('required', 'recommended') and i['status'] == 'missing']
     return []
+
+
+def catalog_at(catalog_path):
+    """The catalog alone, for callers that only need component kinds (e.g. validation)."""
+    components, _intents, _seeded, _path = load(catalog_path)
+    return components

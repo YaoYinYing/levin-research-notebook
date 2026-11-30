@@ -1237,6 +1237,49 @@ class RecordModelTests(unittest.TestCase):
             (root / name / 'SKILL.md').write_text('# ' + name, encoding='utf-8')
         return root
 
+    def test_the_catalog_is_seeded_into_the_workspace_once(self):
+        # The plugin cache is replaced on upgrade, so a catalog living there would silently revert.
+        catalog = self.workspace / 'levin_notebook' / 'capabilities.json'
+        self.assertFalse(catalog.is_file())
+        first = self.n.capabilities(self.eid)
+        self.assertTrue(first['catalog']['seeded'])
+        self.assertTrue(catalog.is_file())
+        second = self.n.capabilities(self.eid)
+        self.assertFalse(second['catalog']['seeded'])
+        self.assertEqual(second['catalog']['path'], str(catalog))
+
+    def test_editing_the_workspace_catalog_changes_the_plan(self):
+        self.n.capabilities(self.eid)          # seed
+        catalog = self.workspace / 'levin_notebook' / 'capabilities.json'
+        data = json.loads(catalog.read_text(encoding='utf-8'))
+        data['components']['lab-viewer'] = {'kind': 'skill', 'purpose': 'in-house viewer',
+                                            'serves': ['molecular_visualization'], 'substitutes': []}
+        data['intents']['molecular_visualization']['required_any'] = [['lab-viewer']]
+        catalog.write_text(json.dumps(data, ensure_ascii=False), encoding='utf-8')
+        eid = self.n.init('struct3', 'a', '界面结构', '分析蛋白界面残基与口袋')['experiment_id']
+        plan = self.n.capabilities(eid)
+        self.assertIn('lab-viewer', [i['id'] for i in plan['items']])
+
+    def test_a_broken_catalog_names_the_file_instead_of_a_traceback(self):
+        self.n.capabilities(self.eid)
+        catalog = self.workspace / 'levin_notebook' / 'capabilities.json'
+        catalog.write_text('{ not json', encoding='utf-8')
+        with self.assertRaises(Exception) as caught:
+            self.n.capabilities(self.eid)
+        message = str(caught.exception)
+        self.assertIn('not valid JSON', message)
+        self.assertIn('capabilities.json', message)
+
+    def test_a_catalog_naming_an_undefined_component_is_rejected(self):
+        self.n.capabilities(self.eid)
+        catalog = self.workspace / 'levin_notebook' / 'capabilities.json'
+        data = json.loads(catalog.read_text(encoding='utf-8'))
+        data['intents']['md_simulation']['recommended'] = ['never-defined']
+        catalog.write_text(json.dumps(data, ensure_ascii=False), encoding='utf-8')
+        with self.assertRaises(Exception) as caught:
+            self.n.capabilities(self.eid)
+        self.assertIn('never-defined', str(caught.exception))
+
     def test_a_structure_record_requires_a_viewer_but_not_an_md_runner(self):
         # "系综"/"模拟" also describe conformer ensembles; matching them once made a pure
         # structure analysis demand gromacs, i.e. ask the user to install something unusable.

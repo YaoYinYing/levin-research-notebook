@@ -747,10 +747,11 @@ class Notebook:
             if c['kind']=='conclusion' and not c['evidence_ids']: errors.append(f'{c["id"]}: unsupported conclusion')
         capabilities = m.get('capabilities') or {}
         if capabilities:
-            from capabilities import CATALOG, installed as _probe
+            from capabilities import catalog_at, installed as _probe
             probe = capabilities.get('probe') or {}
+            components = catalog_at(probe.get('catalog_path') or self._catalog_path())
             for item in capabilities.get('install') or []:
-                kind = (CATALOG.get(item['id']) or {}).get('kind', 'skill')
+                kind = (components.get(item['id']) or {}).get('kind', 'skill')
                 if _probe(item['id'], kind, probe.get('skill_roots') or [], probe.get('plugin_roots') or []):
                     continue
                 line = (f"capability {item['id']} was agreed ({item.get('tier')}) but is still not installed; "
@@ -1194,6 +1195,14 @@ class Notebook:
                     'reason':reason.strip(),'count':len(changed)}
         return self.mutate(eid,None,dict(op='exclude',targets=list(targets),reason=reason,restore=restore),change)
 
+    def _catalog_path(self):
+        """The workspace copy of the capability catalog.
+
+        Not the packaged one: the plugin cache is replaced on upgrade, so a catalog edited there
+        would silently revert. The workspace copy is seeded once and then belongs to the user.
+        """
+        return self.root / 'capabilities.json'
+
     def capabilities(self, eid, skill_roots=(), plugin_roots=()):
         """What this record needs, what is installed, and the install plan. Read-only.
 
@@ -1203,7 +1212,7 @@ class Notebook:
         """
         from capabilities import plan
         manifest = self._load(eid)
-        result = plan(manifest, skill_roots, plugin_roots)
+        result = plan(manifest, skill_roots, plugin_roots, self._catalog_path())
         result['experiment_id'] = eid
         result['confirmed'] = manifest.get('capabilities')
         return result
@@ -1225,7 +1234,7 @@ class Notebook:
         if mode == 'custom' and not install:
             raise NotebookError("mode=custom needs the exact component ids you want installed (install=[...])")
         def change(m):
-            proposal = plan(m, skill_roots or [], plugin_roots or [])
+            proposal = plan(m, skill_roots or [], plugin_roots or [], self._catalog_path())
             chosen = select_for_mode(proposal['items'], mode,
                                      [ (i.get('id') if isinstance(i, dict) else i) for i in install ])
             if mode == 'custom':

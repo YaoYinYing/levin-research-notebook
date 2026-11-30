@@ -74,10 +74,34 @@ through the agent's own tooling, and call `confirm_capabilities` with the mode t
   by omission.
 - §4 材料 renders 需求意图 and 组件安装决策 (mode, what was to be installed, who confirmed).
 
+## The catalog is a JSON file you maintain
+
+```
+<workspace>/levin_notebook/capabilities.json     working copy — this is the one you edit
+<plugin>/mcp/runner/capabilities.default.json    shipped default, replaced on upgrade
+```
+
+The working copy is **seeded from the default on first use** and never overwritten afterwards, because
+the plugin cache is replaced on every upgrade: a catalog edited there would silently revert. The plan
+returns `catalog.path` and `catalog.seeded` so you can tell a first run from a steady state.
+
+Shape: `components` (id → kind, purpose, serves, substitutes) and `intents` (id → label, terms,
+required_any, recommended, require_score). To add the viewer your lab uses:
+
+```jsonc
+"my-lab-viewer": {"kind": "skill", "purpose": "in-house viewer",
+                  "serves": ["molecular_visualization"], "substitutes": []}
+// then reference it from the intent that needs it
+"required_any": [["pymol-visualization", "my-lab-viewer"]]
+```
+
+A hand-edited file is the expected case, so both failure modes name the file and what is wrong: invalid
+JSON reports the path and the parse error, and a reference to an undefined component is rejected with
+the offending id instead of surfacing later as a mysterious "missing" entry.
+
 ## Boundaries
 
-- The catalog is a fixed list in `mcp/runner/capabilities.py`; a component it does not know cannot be
-  proposed. Extend it there, not by passing ad-hoc ids.
+- A component the catalog does not define cannot be proposed. Extend the catalog, not an ad-hoc id.
 - Nothing here installs, downloads, or executes anything.
 - `cancelled` is a legitimate outcome: the record then documents that the work proceeded without the
   recommended tooling, which is exactly the kind of fact a reader may need later.

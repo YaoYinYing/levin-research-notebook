@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "note": "Capability catalog for levin-research-notebook. Edit freely: this file is seeded into <workspace>/levin_notebook/capabilities.json on first use and is never overwritten by a plugin upgrade. Changing the plugin package's copy only affects workspaces that have not been seeded yet.",
+  "components": {
+    "pymol-visualization": {
+      "kind": "skill",
+      "purpose": "Render molecular structures and complexes to publication figures.",
+      "serves": ["molecular_visualization"],
+      "substitutes": ["levin-molstar-presentation"]
+    },
+    "levin-molstar-presentation": {
+      "kind": "skill",
+      "purpose": "Interactive Mol* scenes and 4K stills for a complex.",
+      "serves": ["molecular_visualization"],
+      "substitutes": ["pymol-visualization"]
+    },
+    "figure-style": {
+      "kind": "skill",
+      "purpose": "Publication-grade correctness and legibility for one shipped figure.",
+      "serves": ["figure_report", "quantitative_analysis"],
+      "substitutes": ["scientific-figure-making"]
+    },
+    "figure-composer": {
+      "kind": "skill",
+      "purpose": "Compose a multi-panel figure that carries one claim.",
+      "serves": ["figure_report"],
+      "substitutes": []
+    },
+    "scientific-figure-making": {
+      "kind": "skill",
+      "purpose": "figures4papers house look for matplotlib figures (CC BY-NC 4.0).",
+      "serves": ["figure_report"],
+      "substitutes": ["figure-style"]
+    },
+    "baoyu-dataviz": {
+      "kind": "skill",
+      "purpose": "Chart selection and styling for quantitative data.",
+      "serves": ["quantitative_analysis"],
+      "substitutes": ["figure-style"]
+    },
+    "paper-narrative": {
+      "kind": "skill",
+      "purpose": "Order and frame a whole paper's figure arc.",
+      "serves": ["figure_report"],
+      "substitutes": []
+    },
+    "gromacs": {
+      "kind": "plugin",
+      "purpose": "Run MD prep, minimisation, equilibration, production and analyses.",
+      "serves": ["md_simulation"],
+      "substitutes": []
+    }
+  },
+  "intents": {
+    "molecular_visualization": {
+      "label": "分子结构可视化",
+      "require_score": 2,
+      "terms": ["结构", "蛋白", "复合物", "晶体", "pdb", "cif", "界面", "残基", "口袋", "结合位点",
+                "structure", "protein", "complex", "residue", "interface", "pocket"],
+      "required_any": [["pymol-visualization", "levin-molstar-presentation"]],
+      "recommended": ["figure-style"]
+    },
+    "md_simulation": {
+      "label": "分子动力学与系综",
+      "require_score": 2,
+      "terms": ["分子动力学", "gromacs", "amber", "轨迹", "trajectory", "xtc", "tpr",
+                "minimis", "equilibrat", "力场", "force field", "pmemd"],
+      "required_any": [["gromacs"]],
+      "recommended": ["figure-style"]
+    },
+    "quantitative_analysis": {
+      "label": "定量分析与统计",
+      "require_score": 2,
+      "terms": ["统计", "相关", "回归", "分布", "pca", "聚类", "误差", "置信", "显著性",
+                "correlation", "regression", "distribution", "statistics", "significance"],
+      "required_any": [],
+      "recommended": ["figure-style", "baoyu-dataviz"]
+    },
+    "figure_report": {
+      "label": "成图与报告交付",
+      "require_score": 2,
+      "terms": ["报告", "图", "可视化", "汇报", "论文", "排版", "figure", "report", "plot",
+                "visualis", "visualiz", "manuscript"],
+      "required_any": [],
+      "recommended": ["figure-style", "figure-composer"]
+    },
+    "literature_review": {
+      "label": "文献调研",
+      "require_score": 2,
+      "terms": ["文献", "综述", "引用", "doi", "bibtex", "literature", "review", "citation"],
+      "required_any": [],
+      "recommended": []
+    }
+  }
+}
