@@ -102,6 +102,19 @@ Each component carries:
 what it says it is. `unrecorded` is a first-class value for exactly that reason — guessing an origin is
 worse than admitting it is unknown, and the `note` records what *was* checked.
 
+`source.type: "adapted_from"` with `value: "Claude Science"` is the common case here: those
+components came from that client's component set and now live in Levin's personal skills directory.
+The note says whether content equality was checked — it usually was not, per component. Two entries are
+genuinely third-party and carry their own licence (`figure-style` → aipoch/open-science, Apache-2.0;
+`scientific-figure-making` → ChenLiu-1996/figures4papers, CC BY-NC 4.0, non-commercial).
+
+Pass **every** root that can hold a component, or the plan will call installed things missing:
+
+```jsonc
+"skill_roots": ["~/Library/Application Support/<app>/skills",   // Levin's own skills
+                "~/.claude/skills"]                             // Claude Science's set
+```
+
 Substitutability is expressed once, in the intent, not per component: `required_any` groups say "any
 member satisfies this". The plan turns an installed member of such a group into the **`substitute`
 tier** at run time. There is no `substitutes` key.

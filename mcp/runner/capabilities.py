@@ -152,7 +152,9 @@ def _haystack(manifest):
     return ' '.join(parts).lower()
 
 
-def detect_intents(manifest, intents, limit=3):
+def detect_intents(manifest, intents, limit=4):
+    # Four, not three: a record that both predicts structures and runs MD would otherwise
+    # lose one of them to an arbitrary tie-break between equal scores.
     """Which intents this record's own words point at, with the terms that matched.
 
     Keyword matching, deliberately: the plan returns the matched terms so a user can see why a

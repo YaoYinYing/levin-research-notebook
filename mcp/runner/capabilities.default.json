@@ -1,49 +1,19 @@
 {
-  "schema_version": 2,
-  "note": "Capability catalog for levin-research-notebook. The working copy is seeded into <workspace>/levin_notebook/capabilities.json on first use and is never overwritten by a plugin upgrade — edit that one. `source` records where a component came from, because a record citing it should be reproducible later; where the origin could not be established it says so instead of guessing.",
+  "schema_version": 3,
+  "note": "Capability catalog for levin-research-notebook. Working copy: <workspace>/levin_notebook/capabilities.json (seeded once, never overwritten). `source` records provenance; `adapted_from: Claude Science` means the component came from that client's component set and now lives in Levin's personal skills directory — content equality was not checked per component.",
   "components": {
-    "pymol-visualization": {
+    "alphafold2": {
       "kind": "skill",
-      "purpose": "Render molecular structures and complexes to publication figures.",
-      "source": {
-        "type": "unrecorded",
-        "value": "",
-        "note": "本地副本 frontmatter 未声明上游或作者，未核实来源"
-      },
-      "keywords": [
-        "结构",
-        "蛋白",
-        "渲染",
-        "pymol",
-        "structure",
-        "render"
-      ],
-      "tag": {
-        "type": "unrecorded",
-        "value": ""
-      },
-      "depends_on": [],
-      "combine": [
-        "levin-molstar-presentation"
-      ],
-      "serves": [
-        "molecular_visualization"
-      ]
-    },
-    "levin-molstar-presentation": {
-      "kind": "skill",
-      "purpose": "Interactive Mol* scenes and 4K stills for a complex.",
+      "purpose": "Predict protein structures with AlphaFold2.",
       "source": {
         "type": "adapted_from",
-        "value": "Levin 本机编写",
-        "note": "面向 Levin Mol* 查看器的组图技能；不在 app 的 bundled-skills 内，按个人 skill 安装"
+        "value": "Claude Science",
+        "note": "来自 Claude Science 组件清单（会话记录可查），现安装于 Levin 个人 skills 目录；未逐条比对内容"
       },
       "keywords": [
-        "结构",
-        "molstar",
-        "复合物",
-        "场景",
-        "4K"
+        "alphafold",
+        "结构预测",
+        "af2"
       ],
       "tag": {
         "type": "unrecorded",
@@ -51,37 +21,512 @@
       },
       "depends_on": [],
       "combine": [
-        "pymol-visualization"
+        "boltz",
+        "chai1",
+        "openfold3"
       ],
       "serves": [
-        "molecular_visualization"
+        "alphafold2"
       ]
     },
-    "levin-molstar-macro-creator": {
+    "boltz": {
       "kind": "skill",
-      "purpose": "Create and test Levin Mol* macros and 3D system operations.",
+      "purpose": "Predict structures and complexes with Boltz.",
+      "source": {
+        "type": "adapted_from",
+        "value": "Claude Science",
+        "note": "来自 Claude Science 组件清单（会话记录可查），现安装于 Levin 个人 skills 目录；未逐条比对内容"
+      },
+      "keywords": [
+        "boltz",
+        "复合物",
+        "affinity"
+      ],
+      "tag": {
+        "type": "unrecorded",
+        "value": ""
+      },
+      "depends_on": [],
+      "combine": [
+        "alphafold2",
+        "chai1"
+      ],
+      "serves": [
+        "alphafold2"
+      ]
+    },
+    "chai1": {
+      "kind": "skill",
+      "purpose": "Predict structures with Chai-1.",
+      "source": {
+        "type": "adapted_from",
+        "value": "Claude Science",
+        "note": "来自 Claude Science 组件清单（会话记录可查），现安装于 Levin 个人 skills 目录；未逐条比对内容"
+      },
+      "keywords": [
+        "chai",
+        "结构预测"
+      ],
+      "tag": {
+        "type": "unrecorded",
+        "value": ""
+      },
+      "depends_on": [],
+      "combine": [
+        "alphafold2",
+        "boltz"
+      ],
+      "serves": [
+        "alphafold2"
+      ]
+    },
+    "esmfold2": {
+      "kind": "skill",
+      "purpose": "Fold sequences with ESMFold2.",
+      "source": {
+        "type": "adapted_from",
+        "value": "Claude Science",
+        "note": "来自 Claude Science 组件清单（会话记录可查），现安装于 Levin 个人 skills 目录；未逐条比对内容"
+      },
+      "keywords": [
+        "esmfold",
+        "esm",
+        "单序列"
+      ],
+      "tag": {
+        "type": "unrecorded",
+        "value": ""
+      },
+      "depends_on": [],
+      "combine": [
+        "alphafold2"
+      ],
+      "serves": [
+        "alphafold2"
+      ]
+    },
+    "openfold3": {
+      "kind": "skill",
+      "purpose": "Run OpenFold3 structure prediction.",
+      "source": {
+        "type": "adapted_from",
+        "value": "Claude Science",
+        "note": "来自 Claude Science 组件清单（会话记录可查），现安装于 Levin 个人 skills 目录；未逐条比对内容"
+      },
+      "keywords": [
+        "openfold",
+        "结构预测"
+      ],
+      "tag": {
+        "type": "unrecorded",
+        "value": ""
+      },
+      "depends_on": [],
+      "combine": [
+        "alphafold2"
+      ],
+      "serves": [
+        "alphafold2"
+      ]
+    },
+    "proteinmpnn": {
+      "kind": "skill",
+      "purpose": "Design protein sequences with ProteinMPNN.",
+      "source": {
+        "type": "adapted_from",
+        "value": "Claude Science",
+        "note": "来自 Claude Science 组件清单（会话记录可查），现安装于 Levin 个人 skills 目录；未逐条比对内容"
+      },
+      "keywords": [
+        "mpnn",
+        "序列设计",
+        "inverse folding"
+      ],
+      "tag": {
+        "type": "unrecorded",
+        "value": ""
+      },
+      "depends_on": [],
+      "combine": [
+        "ligandmpnn",
+        "solublempnn"
+      ],
+      "serves": [
+        "protein_design"
+      ]
+    },
+    "ligandmpnn": {
+      "kind": "skill",
+      "purpose": "Ligand-aware sequence design with LigandMPNN.",
+      "source": {
+        "type": "adapted_from",
+        "value": "Claude Science",
+        "note": "来自 Claude Science 组件清单（会话记录可查），现安装于 Levin 个人 skills 目录；未逐条比对内容"
+      },
+      "keywords": [
+        "ligandmpnn",
+        "配体感知",
+        "序列设计"
+      ],
+      "tag": {
+        "type": "unrecorded",
+        "value": ""
+      },
+      "depends_on": [],
+      "combine": [
+        "proteinmpnn",
+        "solublempnn"
+      ],
+      "serves": [
+        "protein_design"
+      ]
+    },
+    "solublempnn": {
+      "kind": "skill",
+      "purpose": "Solubility-oriented sequence design with SolubleMPNN.",
+      "source": {
+        "type": "adapted_from",
+        "value": "Claude Science",
+        "note": "来自 Claude Science 组件清单（会话记录可查），现安装于 Levin 个人 skills 目录；未逐条比对内容"
+      },
+      "keywords": [
+        "solublempnn",
+        "可溶性",
+        "序列设计"
+      ],
+      "tag": {
+        "type": "unrecorded",
+        "value": ""
+      },
+      "depends_on": [],
+      "combine": [
+        "proteinmpnn",
+        "ligandmpnn"
+      ],
+      "serves": [
+        "protein_design"
+      ]
+    },
+    "diffdock": {
+      "kind": "skill",
+      "purpose": "Dock small molecules with DiffDock.",
+      "source": {
+        "type": "adapted_from",
+        "value": "Claude Science",
+        "note": "来自 Claude Science 组件清单（会话记录可查），现安装于 Levin 个人 skills 目录；未逐条比对内容"
+      },
+      "keywords": [
+        "docking",
+        "对接",
+        "配体"
+      ],
+      "tag": {
+        "type": "unrecorded",
+        "value": ""
+      },
+      "depends_on": [],
+      "combine": [],
+      "serves": [
+        "ligand_docking"
+      ]
+    },
+    "amber-md": {
+      "kind": "skill",
+      "purpose": "Prepare and run Amber MD (pmemd.cuda / MPI).",
+      "source": {
+        "type": "adapted_from",
+        "value": "Claude Science",
+        "note": "来自 Claude Science 组件清单（会话记录可查），现安装于 Levin 个人 skills 目录；未逐条比对内容"
+      },
+      "keywords": [
+        "amber",
+        "pmemd",
+        "分子动力学"
+      ],
+      "tag": {
+        "type": "unrecorded",
+        "value": ""
+      },
+      "depends_on": [],
+      "combine": [
+        "gromacs-enzyme-md"
+      ],
+      "serves": [
+        "md_simulation"
+      ]
+    },
+    "gromacs-enzyme-md": {
+      "kind": "skill",
+      "purpose": "Enzyme MD workflow on GROMACS.",
+      "source": {
+        "type": "adapted_from",
+        "value": "Claude Science",
+        "note": "来自 Claude Science 组件清单（会话记录可查），现安装于 Levin 个人 skills 目录；未逐条比对内容"
+      },
+      "keywords": [
+        "gromacs",
+        "酶",
+        "分子动力学"
+      ],
+      "tag": {
+        "type": "unrecorded",
+        "value": ""
+      },
+      "depends_on": [
+        "gromacs"
+      ],
+      "combine": [
+        "amber-md",
+        "gromacs-enzyme-md-campaign"
+      ],
+      "serves": [
+        "md_simulation"
+      ]
+    },
+    "gromacs-enzyme-md-campaign": {
+      "kind": "skill",
+      "purpose": "Multi-replica / multi-system GROMACS campaign orchestration.",
+      "source": {
+        "type": "adapted_from",
+        "value": "Claude Science",
+        "note": "来自 Claude Science 组件清单（会话记录可查），现安装于 Levin 个人 skills 目录；未逐条比对内容"
+      },
+      "keywords": [
+        "gromacs",
+        "战役",
+        "replica"
+      ],
+      "tag": {
+        "type": "unrecorded",
+        "value": ""
+      },
+      "depends_on": [
+        "gromacs-enzyme-md"
+      ],
+      "combine": [],
+      "serves": [
+        "md_simulation"
+      ]
+    },
+    "gromacs": {
+      "kind": "plugin",
+      "purpose": "Run MD prep, minimisation, equilibration, production and analyses.",
+      "source": {
+        "type": "built_in",
+        "value": "levin plugin",
+        "note": "以插件形态随 Levin 分发；bundled-skills 只收 skill，故未在该目录核对"
+      },
+      "keywords": [
+        "md",
+        "gromacs",
+        "轨迹"
+      ],
+      "tag": {
+        "type": "unrecorded",
+        "value": ""
+      },
+      "depends_on": [],
+      "combine": [],
+      "serves": [
+        "md_simulation"
+      ]
+    },
+    "borzoi": {
+      "kind": "skill",
+      "purpose": "Predict RNA-seq coverage from sequence with Borzoi.",
+      "source": {
+        "type": "adapted_from",
+        "value": "Claude Science",
+        "note": "来自 Claude Science 组件清单（会话记录可查），现安装于 Levin 个人 skills 目录；未逐条比对内容"
+      },
+      "keywords": [
+        "borzoi",
+        "基因组",
+        "表达预测"
+      ],
+      "tag": {
+        "type": "unrecorded",
+        "value": ""
+      },
+      "depends_on": [],
+      "combine": [
+        "evo2"
+      ],
+      "serves": [
+        "genomics_ml"
+      ]
+    },
+    "evo2": {
+      "kind": "skill",
+      "purpose": "Genomic sequence modelling with Evo2.",
+      "source": {
+        "type": "adapted_from",
+        "value": "Claude Science",
+        "note": "来自 Claude Science 组件清单（会话记录可查），现安装于 Levin 个人 skills 目录；未逐条比对内容"
+      },
+      "keywords": [
+        "evo2",
+        "基因组",
+        "序列模型"
+      ],
+      "tag": {
+        "type": "unrecorded",
+        "value": ""
+      },
+      "depends_on": [],
+      "combine": [
+        "borzoi"
+      ],
+      "serves": [
+        "genomics_ml"
+      ]
+    },
+    "scgpt": {
+      "kind": "skill",
+      "purpose": "Single-cell foundation model workflows with scGPT.",
+      "source": {
+        "type": "adapted_from",
+        "value": "Claude Science",
+        "note": "来自 Claude Science 组件清单（会话记录可查），现安装于 Levin 个人 skills 目录；未逐条比对内容"
+      },
+      "keywords": [
+        "scgpt",
+        "单细胞"
+      ],
+      "tag": {
+        "type": "unrecorded",
+        "value": ""
+      },
+      "depends_on": [],
+      "combine": [
+        "scvi-tools"
+      ],
+      "serves": [
+        "genomics_ml"
+      ]
+    },
+    "scvi-tools": {
+      "kind": "skill",
+      "purpose": "Probabilistic single-cell analysis with scvi-tools.",
+      "source": {
+        "type": "adapted_from",
+        "value": "Claude Science",
+        "note": "来自 Claude Science 组件清单（会话记录可查），现安装于 Levin 个人 skills 目录；未逐条比对内容"
+      },
+      "keywords": [
+        "scvi",
+        "单细胞",
+        "批次效应"
+      ],
+      "tag": {
+        "type": "unrecorded",
+        "value": ""
+      },
+      "depends_on": [],
+      "combine": [
+        "scgpt"
+      ],
+      "serves": [
+        "genomics_ml"
+      ]
+    },
+    "literature-review": {
+      "kind": "skill",
+      "purpose": "Systematic literature search and synthesis.",
+      "source": {
+        "type": "adapted_from",
+        "value": "Claude Science",
+        "note": "来自 Claude Science 组件清单（会话记录可查），现安装于 Levin 个人 skills 目录；未逐条比对内容"
+      },
+      "keywords": [
+        "文献",
+        "综述",
+        "检索"
+      ],
+      "tag": {
+        "type": "unrecorded",
+        "value": ""
+      },
+      "depends_on": [],
+      "combine": [
+        "paper-review",
+        "pdf-explore"
+      ],
+      "serves": [
+        "literature_review"
+      ]
+    },
+    "pdf-explore": {
+      "kind": "skill",
+      "purpose": "Read and inspect PDF documents where layout matters.",
+      "source": {
+        "type": "adapted_from",
+        "value": "Claude Science",
+        "note": "来自 Claude Science 组件清单（会话记录可查），现安装于 Levin 个人 skills 目录；未逐条比对内容"
+      },
+      "keywords": [
+        "pdf",
+        "抽取",
+        "版式"
+      ],
+      "tag": {
+        "type": "unrecorded",
+        "value": ""
+      },
+      "depends_on": [],
+      "combine": [
+        "literature-review"
+      ],
+      "serves": [
+        "literature_review"
+      ]
+    },
+    "paper-review": {
+      "kind": "skill",
+      "purpose": "Peer-review / critique / meta-review of an academic paper.",
+      "source": {
+        "type": "adapted_from",
+        "value": "Claude Science",
+        "note": "位于 ~/.claude/skills/；Levin 未移植，需复制或把该目录作为 skill_roots 传入"
+      },
+      "keywords": [
+        "审稿",
+        "同行评议",
+        "critique"
+      ],
+      "tag": {
+        "type": "unrecorded",
+        "value": ""
+      },
+      "depends_on": [],
+      "combine": [
+        "literature-review"
+      ],
+      "serves": [
+        "literature_review"
+      ]
+    },
+    "pdf": {
+      "kind": "skill",
+      "purpose": "Read, create, inspect and verify PDF files where visual layout matters.",
       "source": {
         "type": "built_in",
         "value": "bundled-skills",
-        "note": "已核对：位于 app 的 Contents/Resources/bundled-skills 内"
+        "note": "位于 app 的 Contents/Resources/bundled-skills 内（已核对）"
       },
       "keywords": [
-        "molstar",
-        "宏",
-        "macro",
-        "3D",
-        "选区"
+        "pdf",
+        "渲染",
+        "版式"
       ],
       "tag": {
         "type": "unrecorded",
         "value": ""
       },
       "depends_on": [],
-      "combine": [
-        "levin-molstar-presentation"
-      ],
+      "combine": [],
       "serves": [
-        "molecular_visualization"
+        "literature_review"
       ]
     },
     "figure-style": {
@@ -90,15 +535,12 @@
       "source": {
         "type": "adapted_from",
         "value": "aipoch/open-science",
-        "note": "该仓库以 Apache-2.0 发布近似版本（已取原文核对，但本地副本并非逐字相同：描述段与图像 MCP 段有差异）；另有 PKU-YuanGroup/openai4s 与 Boom5426/Nature-Paper-Skills 两处列表以 MIT 发布同一清单，未核实"
+        "note": "该仓库以 Apache-2.0 发布近似版本（已取原文核对，本地副本非逐字相同）；另有两处列表以 MIT 发布同一清单，未核实"
       },
       "keywords": [
         "图",
         "排版",
-        "可读性",
-        "figure",
-        "legibility",
-        "300dpi"
+        "可读性"
       ],
       "tag": {
         "type": "unrecorded",
@@ -121,14 +563,11 @@
       "source": {
         "type": "adapted_from",
         "value": "aipoch/open-science",
-        "note": "与 figure-style 同包；本地副本未声明上游，来源状态同上"
+        "note": "与 figure-style 同包；本地副本未声明上游"
       },
       "keywords": [
         "多面板",
-        "组图",
-        "panel",
-        "compose",
-        "figure"
+        "组图"
       ],
       "tag": {
         "type": "unrecorded",
@@ -138,7 +577,6 @@
         "figure-style"
       ],
       "combine": [
-        "figure-style",
         "paper-narrative"
       ],
       "serves": [
@@ -151,12 +589,10 @@
       "source": {
         "type": "github_repo",
         "value": "https://github.com/ChenLiu-1996/figures4papers",
-        "note": "skill 自带 LICENSE-CC-BY-NC-4.0；非商用。上游仓库本身未取原文核对"
+        "note": "skill 自带 LICENSE-CC-BY-NC-4.0；非商用。上游仓库未取原文核对"
       },
       "keywords": [
         "matplotlib",
-        "figures4papers",
-        "风格",
         "house style"
       ],
       "tag": {
@@ -175,16 +611,14 @@
       "kind": "skill",
       "purpose": "Chart selection and styling for quantitative data.",
       "source": {
-        "type": "unrecorded",
-        "value": "",
-        "note": "本地副本未声明作者或许可，未核实来源"
+        "type": "adapted_from",
+        "value": "Claude Science",
+        "note": "来自 Claude Science 组件清单（会话记录可查），现安装于 Levin 个人 skills 目录；未逐条比对内容"
       },
       "keywords": [
         "图表",
         "配色",
-        "dataviz",
-        "chart",
-        "KPI"
+        "dataviz"
       ],
       "tag": {
         "type": "unrecorded",
@@ -202,16 +636,14 @@
       "kind": "skill",
       "purpose": "Order and frame a whole paper's figure arc.",
       "source": {
-        "type": "unrecorded",
-        "value": "",
-        "note": "frontmatter 声明 Apache-2.0，未声明作者或仓库"
+        "type": "adapted_from",
+        "value": "Claude Science",
+        "note": "来自 Claude Science 组件清单（会话记录可查），现安装于 Levin 个人 skills 目录；未逐条比对内容"
       },
       "keywords": [
         "论文",
         "叙事",
-        "figure arc",
-        "paper",
-        "story"
+        "figure arc"
       ],
       "tag": {
         "type": "unrecorded",
@@ -227,22 +659,18 @@
         "figure_report"
       ]
     },
-    "humanizer": {
+    "diagram-design": {
       "kind": "skill",
-      "purpose": "Rewrite generated prose so it reads as written by a person; used when preparing text-type records and report copy.",
+      "purpose": "Design explanatory diagrams (mechanism, workflow, architecture).",
       "source": {
-        "type": "unrecorded",
-        "value": "",
-        "note": "frontmatter 声明 MIT，未声明作者或仓库"
+        "type": "adapted_from",
+        "value": "Claude Science",
+        "note": "来自 Claude Science 组件清单（会话记录可查），现安装于 Levin 个人 skills 目录；未逐条比对内容"
       },
       "keywords": [
-        "文字",
-        "行文",
-        "措辞",
-        "摘要",
-        "prose",
-        "wording",
-        "readability"
+        "示意图",
+        "机制",
+        "workflow"
       ],
       "tag": {
         "type": "unrecorded",
@@ -250,61 +678,10 @@
       },
       "depends_on": [],
       "combine": [
-        "levin-figure-reviewer"
+        "figure-style"
       ],
       "serves": [
-        "text_composition",
-        "literature_review"
-      ]
-    },
-    "pdf": {
-      "kind": "skill",
-      "purpose": "Read, create, inspect and verify PDF files where visual layout matters.",
-      "source": {
-        "type": "built_in",
-        "value": "bundled-skills",
-        "note": "已核对：位于 app 的 Contents/Resources/bundled-skills 内"
-      },
-      "keywords": [
-        "pdf",
-        "抽取",
-        "渲染",
-        "版式"
-      ],
-      "tag": {
-        "type": "unrecorded",
-        "value": ""
-      },
-      "depends_on": [],
-      "combine": [],
-      "serves": [
-        "literature_review",
         "figure_report"
-      ]
-    },
-    "gromacs": {
-      "kind": "plugin",
-      "purpose": "Run MD prep, minimisation, equilibration, production and analyses.",
-      "source": {
-        "type": "built_in",
-        "value": "levin plugin",
-        "note": "以插件形态随 Levin 分发；bundled-skills 只收录 skill，故此处未在该目录核对"
-      },
-      "keywords": [
-        "md",
-        "gromacs",
-        "分子动力学",
-        "轨迹",
-        "系综"
-      ],
-      "tag": {
-        "type": "unrecorded",
-        "value": ""
-      },
-      "depends_on": [],
-      "combine": [],
-      "serves": [
-        "md_simulation"
       ]
     },
     "levin-figure-reviewer": {
@@ -313,14 +690,12 @@
       "source": {
         "type": "adapted_from",
         "value": "Levin 本机编写",
-        "note": "随 levin-research-notebook 一同维护的技能，独立 worker 使用"
+        "note": "随 levin-research-notebook 维护的技能，独立 worker 使用"
       },
       "keywords": [
         "可读性",
         "审读",
-        "legibility",
-        "review",
-        "排版"
+        "legibility"
       ],
       "tag": {
         "type": "unrecorded",
@@ -334,6 +709,283 @@
       "serves": [
         "text_composition",
         "figure_report"
+      ]
+    },
+    "pymol-visualization": {
+      "kind": "skill",
+      "purpose": "Render molecular structures and complexes to publication figures.",
+      "source": {
+        "type": "adapted_from",
+        "value": "Claude Science",
+        "note": "frontmatter 未声明上游；与 Claude Science 清单同名组件，未逐条比对"
+      },
+      "keywords": [
+        "结构",
+        "蛋白",
+        "pymol",
+        "渲染"
+      ],
+      "tag": {
+        "type": "unrecorded",
+        "value": ""
+      },
+      "depends_on": [],
+      "combine": [
+        "levin-molstar-presentation"
+      ],
+      "serves": [
+        "molecular_visualization"
+      ]
+    },
+    "levin-molstar-presentation": {
+      "kind": "skill",
+      "purpose": "Interactive Mol* scenes and 4K stills for a complex.",
+      "source": {
+        "type": "adapted_from",
+        "value": "Levin 本机编写",
+        "note": "面向 Levin Mol* 查看器；不在 bundled-skills 内"
+      },
+      "keywords": [
+        "molstar",
+        "复合物",
+        "4K"
+      ],
+      "tag": {
+        "type": "unrecorded",
+        "value": ""
+      },
+      "depends_on": [],
+      "combine": [
+        "pymol-visualization"
+      ],
+      "serves": [
+        "molecular_visualization"
+      ]
+    },
+    "levin-molstar-macro-creator": {
+      "kind": "skill",
+      "purpose": "Create and test Levin Mol* macros and 3D system operations.",
+      "source": {
+        "type": "built_in",
+        "value": "bundled-skills",
+        "note": "位于 app 的 Contents/Resources/bundled-skills 内（已核对）"
+      },
+      "keywords": [
+        "molstar",
+        "宏",
+        "macro"
+      ],
+      "tag": {
+        "type": "unrecorded",
+        "value": ""
+      },
+      "depends_on": [],
+      "combine": [
+        "levin-molstar-presentation"
+      ],
+      "serves": [
+        "molecular_visualization"
+      ]
+    },
+    "humanizer": {
+      "kind": "skill",
+      "purpose": "Rewrite generated prose so it reads as written by a person.",
+      "source": {
+        "type": "adapted_from",
+        "value": "Claude Science",
+        "note": "Claude Science 自带同名 skill（~/.claude/skills/humanizer）；Levin 个人副本内容与其不同（已 diff）"
+      },
+      "keywords": [
+        "文字",
+        "行文",
+        "措辞",
+        "prose"
+      ],
+      "tag": {
+        "type": "unrecorded",
+        "value": ""
+      },
+      "depends_on": [],
+      "combine": [
+        "levin-figure-reviewer"
+      ],
+      "serves": [
+        "text_composition"
+      ]
+    },
+    "high-signal-communication": {
+      "kind": "skill",
+      "purpose": "Write dense, low-noise technical communication.",
+      "source": {
+        "type": "adapted_from",
+        "value": "Claude Science",
+        "note": "来自 Claude Science 组件清单（会话记录可查），现安装于 Levin 个人 skills 目录；未逐条比对内容"
+      },
+      "keywords": [
+        "表达",
+        "精简",
+        "写作"
+      ],
+      "tag": {
+        "type": "unrecorded",
+        "value": ""
+      },
+      "depends_on": [],
+      "combine": [
+        "humanizer"
+      ],
+      "serves": [
+        "text_composition"
+      ]
+    },
+    "compute-env-setup": {
+      "kind": "skill",
+      "purpose": "Stand up a compute environment on a remote provider so jobs can run there.",
+      "source": {
+        "type": "adapted_from",
+        "value": "Claude Science",
+        "note": "来自 Claude Science 组件清单（会话记录可查），现安装于 Levin 个人 skills 目录；未逐条比对内容"
+      },
+      "keywords": [
+        "环境",
+        "provider",
+        "部署"
+      ],
+      "tag": {
+        "type": "unrecorded",
+        "value": ""
+      },
+      "depends_on": [],
+      "combine": [
+        "remote-compute-ssh",
+        "remote-compute-modal"
+      ],
+      "serves": [
+        "compute_environment"
+      ]
+    },
+    "remote-compute-ssh": {
+      "kind": "skill",
+      "purpose": "Run jobs on a direct SSH / conda host.",
+      "source": {
+        "type": "adapted_from",
+        "value": "Claude Science",
+        "note": "来自 Claude Science 组件清单（会话记录可查），现安装于 Levin 个人 skills 目录；未逐条比对内容"
+      },
+      "keywords": [
+        "ssh",
+        "远程",
+        "conda"
+      ],
+      "tag": {
+        "type": "unrecorded",
+        "value": ""
+      },
+      "depends_on": [],
+      "combine": [
+        "compute-env-setup"
+      ],
+      "serves": [
+        "compute_environment"
+      ]
+    },
+    "remote-compute-modal": {
+      "kind": "skill",
+      "purpose": "Run jobs on Modal.",
+      "source": {
+        "type": "adapted_from",
+        "value": "Claude Science",
+        "note": "位于 ~/.claude/skills/；Levin 未移植"
+      },
+      "keywords": [
+        "modal",
+        "serverless"
+      ],
+      "tag": {
+        "type": "unrecorded",
+        "value": ""
+      },
+      "depends_on": [],
+      "combine": [
+        "compute-env-setup"
+      ],
+      "serves": [
+        "compute_environment"
+      ]
+    },
+    "revocompute": {
+      "kind": "skill",
+      "purpose": "Submit work to the REvoCompute cluster.",
+      "source": {
+        "type": "adapted_from",
+        "value": "Claude Science",
+        "note": "来自 Claude Science 组件清单（会话记录可查），现安装于 Levin 个人 skills 目录；未逐条比对内容"
+      },
+      "keywords": [
+        "revocompute",
+        "slurm",
+        "集群"
+      ],
+      "tag": {
+        "type": "unrecorded",
+        "value": ""
+      },
+      "depends_on": [],
+      "combine": [
+        "compute-env-setup"
+      ],
+      "serves": [
+        "compute_environment"
+      ]
+    },
+    "brainstorming-research-ideas": {
+      "kind": "skill",
+      "purpose": "Structured ideation frameworks for discovering research directions.",
+      "source": {
+        "type": "adapted_from",
+        "value": "Claude Science",
+        "note": "位于 ~/.claude/skills/；Levin 未移植"
+      },
+      "keywords": [
+        "选题",
+        "设想",
+        "ideation"
+      ],
+      "tag": {
+        "type": "unrecorded",
+        "value": ""
+      },
+      "depends_on": [],
+      "combine": [
+        "creative-thinking-for-research"
+      ],
+      "serves": [
+        "idea_generation"
+      ]
+    },
+    "creative-thinking-for-research": {
+      "kind": "skill",
+      "purpose": "Cognitive-science frameworks for creative thinking in research ideation.",
+      "source": {
+        "type": "adapted_from",
+        "value": "Claude Science",
+        "note": "位于 ~/.claude/skills/；Levin 未移植"
+      },
+      "keywords": [
+        "创意",
+        "类比",
+        "framing"
+      ],
+      "tag": {
+        "type": "unrecorded",
+        "value": ""
+      },
+      "depends_on": [],
+      "combine": [
+        "brainstorming-research-ideas"
+      ],
+      "serves": [
+        "idea_generation"
       ]
     }
   },
@@ -362,12 +1014,81 @@
       "required_any": [
         [
           "pymol-visualization",
-          "levin-molstar-presentation"
+          "levin-molstar-presentation",
+          "levin-molstar-macro-creator"
         ]
       ],
       "recommended": [
         "figure-style"
       ]
+    },
+    "structure_prediction": {
+      "label": "结构预测",
+      "require_score": 2,
+      "terms": [
+        "alphafold",
+        "af3",
+        "af2",
+        "boltz",
+        "chai",
+        "esmfold",
+        "openfold",
+        "折叠预测",
+        "共折叠",
+        "structure prediction"
+      ],
+      "required_any": [
+        [
+          "alphafold2",
+          "boltz",
+          "chai1",
+          "esmfold2",
+          "openfold3"
+        ]
+      ],
+      "recommended": [
+        "pymol-visualization"
+      ]
+    },
+    "protein_design": {
+      "label": "蛋白/序列设计",
+      "require_score": 2,
+      "terms": [
+        "设计序列",
+        "序列设计",
+        "mpnn",
+        "inverse folding",
+        "蛋白设计",
+        "突变体设计",
+        "graft"
+      ],
+      "required_any": [
+        [
+          "proteinmpnn",
+          "ligandmpnn",
+          "solublempnn"
+        ]
+      ],
+      "recommended": [
+        "pymol-visualization"
+      ]
+    },
+    "ligand_docking": {
+      "label": "小分子对接",
+      "require_score": 2,
+      "terms": [
+        "对接",
+        "docking",
+        "配体结合",
+        "diffdock",
+        "结合pose"
+      ],
+      "required_any": [
+        [
+          "diffdock"
+        ]
+      ],
+      "recommended": []
     },
     "md_simulation": {
       "label": "分子动力学与系综",
@@ -376,6 +1097,7 @@
         "分子动力学",
         "gromacs",
         "amber",
+        "pmemd",
         "轨迹",
         "trajectory",
         "xtc",
@@ -384,16 +1106,33 @@
         "equilibrat",
         "力场",
         "force field",
-        "pmemd"
+        "replica"
       ],
       "required_any": [
         [
+          "gromacs-enzyme-md",
           "gromacs"
         ]
       ],
       "recommended": [
         "figure-style"
       ]
+    },
+    "genomics_ml": {
+      "label": "基因组与单细胞建模",
+      "require_score": 2,
+      "terms": [
+        "基因组",
+        "单细胞",
+        "scgpt",
+        "scvi",
+        "borzoi",
+        "evo2",
+        "rna-seq",
+        "表达预测"
+      ],
+      "required_any": [],
+      "recommended": []
     },
     "quantitative_analysis": {
       "label": "定量分析与统计",
@@ -479,8 +1218,48 @@
       ],
       "required_any": [],
       "recommended": [
+        "literature-review",
         "pdf",
+        "paper-review",
         "humanizer"
+      ]
+    },
+    "compute_environment": {
+      "label": "计算环境与提交",
+      "require_score": 2,
+      "terms": [
+        "集群",
+        "slurm",
+        "远程",
+        "ssh",
+        "modal",
+        "provider",
+        "提交作业",
+        "sbatch",
+        "部署环境"
+      ],
+      "required_any": [],
+      "recommended": [
+        "compute-env-setup"
+      ]
+    },
+    "idea_generation": {
+      "label": "选题与设想",
+      "require_score": 2,
+      "terms": [
+        "选题",
+        "设想",
+        "假说",
+        "研究方向",
+        "思路",
+        "brainstorm",
+        "ideation",
+        "hypothesis"
+      ],
+      "required_any": [],
+      "recommended": [
+        "brainstorming-research-ideas",
+        "creative-thinking-for-research"
       ]
     }
   }

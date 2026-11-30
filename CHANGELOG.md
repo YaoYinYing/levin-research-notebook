@@ -34,6 +34,30 @@ recorded under `0.11.9`, which is the release that shipped it.
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-11-30
+
+Asked where the Claude Science components were. They were installed but absent from the catalog, which
+had only ever listed figure tooling.
+
+### Changed
+- Capability:
+  - the catalog now covers the real inventory: 39 components over 12 intents, including structure
+    prediction (alphafold2 / boltz / chai1 / esmfold2 / openfold3), protein and sequence design
+    (proteinmpnn / ligandmpnn / solublempnn), docking (diffdock), MD (amber-md /
+    gromacs-enzyme-md / campaign), genomics and single cell (borzoi / evo2 / scgpt / scvi-tools),
+    literature (literature-review / pdf-explore / paper-review), environment setup
+    (compute-env-setup / remote-compute-ssh / remote-compute-modal / revocompute) and presentation
+    (diagram-design / high-signal-communication).
+  - `source` distinguishes three provenances honestly: `adapted_from: Claude Science` (came from that
+    client's component set, now under Levin's skills directory — content equality not checked per
+    component), second-party repos with their own licence, and `built_in` for what was verified in the
+    app bundle.
+
+### Fixed
+- Capability:
+  - intent detection returned at most three intents, so a record that both predicted structures and ran
+    MD could lose one to a tie-break between equal scores. It now returns four.
+
 ## [0.21.1] - 2026-11-30
 
 ### Fixed
