@@ -50,19 +50,27 @@ here) or `external` (literature), and the two are never mixed in the brief. A le
 epistemic: it must also have been paid for by a local failure, and `research_knowledge_candidates` lists
 the failures you have not promoted yet.
 
-## Three roles you are not
+## Five roles besides yours
 
-This skill drives the work. Three other roles exist because the agent doing the work cannot
-credibly audit or review itself:
+This skill drives the work. Four other roles exist because the agent doing the work cannot credibly
+audit, review or illustrate itself:
 
-| Role | What it does | Where it lives |
+| Role | Judgement it makes | Where it lives |
 |---|---|---|
-| **auditor** | deterministic checks only: checksums, cross-references, orphan evidence, success without a report | `research_record_audit` — run it, read it, never hand-wave it |
-| **reviewer** | does this evidence actually support this claim | skill `levin-record-reviewer`, run as an independent worker |
-| **advisor** | what to do next, ordered by information per unit cost | skill `levin-research-advisor`, run as an independent worker |
+| **auditor** | consistency: checksums, cross-refs, orphan evidence, claims citing nothing, conclusions with no figure | `research_record_audit` — run it, never hand-wave it |
+| **reviewer** | does this evidence actually support this claim | skill `levin-record-reviewer`, independent worker |
+| **advisor** | what to do next, ordered by information per unit cost | skill `levin-research-advisor`, independent worker |
+| **figure-composer** | *what* to draw for this step, at what grade | skill `levin-figure-composer` — this one you drive yourself |
+| **figure-reviewer** | can a stranger read the figure and the page | skill `levin-figure-reviewer`, independent worker |
 
-Run `research_record_audit` before asking for a review, and hand its report to the reviewer; a
-reviewer should never spend its attention re-deriving what code already checked.
+A figure is part of the argument, not decoration: before drawing, name the sentence a reader could
+check against it. Route by destination — ad-hoc sanity check plots plainly, a figure that ships uses
+`figure-style` (or `figure-composer` for panels, `scientific-figure-making` for a house look). Never
+register a figure you have not looked at, and never let `visualization.reviewed_by` be your own name:
+the audit now flags both.
+
+Run `research_record_audit` before asking for a review, and hand its report to the reviewer, so a
+reviewer never re-derives what code already checked.
 
 ## Invariants — these override convenience
 

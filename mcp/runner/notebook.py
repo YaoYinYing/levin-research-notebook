@@ -1226,6 +1226,27 @@ class Notebook:
                     note('info', 'figure_not_cited', eid,
                          f"figure {a['id']} is not cited by any checkpoint, so the report has no in-text pointer to it")
 
+            # Visualization autonomy, made checkable. A conclusion nobody can look at is a
+            # claim the reader has to take on trust, and a figure "reviewed" by the person who
+            # drew it was never reviewed.
+            conclusions = [c for c in checkpoints if c['kind'] == 'conclusion']
+            figures = [a for a in artifacts if a['role'] == 'figure']
+            if conclusions and not figures:
+                note('warning', 'no_visual_summary', eid,
+                     f'{len(conclusions)} conclusion(s) but no figure: nothing lets a reader check them without '
+                     're-deriving the analysis')
+            visualization = manifest.get('visualization') or {}
+            implementer = ((manifest.get('implementer') or {}).get('name') or '').strip()
+            visual_reviewer = (visualization.get('reviewed_by') or '').strip()
+            if visual_reviewer and implementer and visual_reviewer.casefold() == implementer.casefold():
+                note('warning', 'self_reviewed_visualization', eid,
+                     f'visualization.reviewed_by is the implementer ({implementer}); legibility and readability '
+                     'were never checked by anyone else')
+            if visualization and visualization.get('beneficial') is False and len(conclusions) >= 3:
+                note('info', 'visualization_declared_unnecessary', eid,
+                     f'visualization is declared not beneficial while the record asserts {len(conclusions)} '
+                     'conclusions; confirm no figure would let a reader check them')
+
             delivered = [r for r in manifest.get('reports') or [] if r.get('render_state') == 'success']
             if manifest.get('execution_status') == 'success' and not delivered:
                 note('error', 'success_without_report', eid,

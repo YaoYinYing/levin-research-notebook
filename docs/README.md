@@ -10,6 +10,7 @@ which row of the table below owns your fact, the fact is not ready to be written
 |---|---|---|---|
 | [`README.md`](../README.md) | someone deciding whether to install this, and someone doing their first run | short, declarative, link-heavy | identity, install, one quickstart, the honest headline limits, this map |
 | `docs/` (this directory) | a human reasoning about the design, away from a task | explanatory, why-shaped, one argument per page | rationale, provenance, module responsibilities, what is unverified, how to contribute and release |
+| [`figure-skills.md`](figure-skills.md) | whoever wonders whether the figure skills should be vendored | plain, decision record | the licence and provenance of the three external figure skills, and why they are not in this repo |
 | [`skills/levin-research-notebook-runtime/`](../skills/levin-research-notebook-runtime/SKILL.md) | an agent in the middle of a task, one lifecycle stage at a time | imperative, stage-ordered, short | what the next call looks like, which gate will reject it, how to recover |
 | the code | whoever changes behaviour | — | [`mcp/runner/plugin_spec.py`](../mcp/runner/plugin_spec.py) owns tool names and argument schemas; the constants in `notebook.py` and `reporting.py` own the numbers; the error text owns the rejection reason |
 

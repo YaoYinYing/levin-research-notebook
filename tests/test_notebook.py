@@ -1189,6 +1189,40 @@ class RecordModelTests(unittest.TestCase):
         self.assertIn('success_without_report', report['by_code'])
         self.assertEqual(report['counts']['error'], 1)
 
+    def test_audit_flags_conclusions_with_no_figure_to_check_them(self):
+        # The gap the user reported: analysis produced numbers and prose, no plot anyone could
+        # look at, so every conclusion had to be taken on trust.
+        table = self.n.register_artifact(self.eid, {'role': 'table', 'location': str(self.write('corridor.csv')),
+                                                    'description': '廊道电位统计'})['artifact_id']
+        self.n.checkpoint(self.eid, 'a', 'conclusion', '界面静电廊道是唯一幸存支柱', evidence_ids=[table])
+        report = self.n.audit(include_knowledge=False)
+        self.assertIn('no_visual_summary', report['by_code'])
+
+    def test_audit_flags_a_visualization_reviewed_by_its_own_implementer(self):
+        run = self.figure_run()
+        self.n.register_artifact(self.eid, {'role': 'figure', 'location': str(self.write('f.png')),
+                                            'description': 'plot', 'run_id': run})
+        self.n.checkpoint(self.eid, 'a', 'method', 'Ran the analysis')
+        manifest = self.n._load(self.eid)
+        manifest['implementer'] = {'kind': 'agent', 'name': 'agent-a'}
+        manifest['visualization'] = {'beneficial': True, 'reason': 'needed', 'figure_ids': [], 'reviewed_by': 'Agent-A'}
+        self.n._save(manifest)
+        report = self.n.audit(include_knowledge=False)
+        self.assertIn('self_reviewed_visualization', report['by_code'])
+
+    def test_audit_accepts_a_visualization_reviewed_independently(self):
+        run = self.figure_run()
+        self.n.register_artifact(self.eid, {'role': 'figure', 'location': str(self.write('f.png')),
+                                            'description': 'plot', 'run_id': run})
+        self.n.checkpoint(self.eid, 'a', 'method', 'Ran the analysis')
+        manifest = self.n._load(self.eid)
+        manifest['implementer'] = {'kind': 'agent', 'name': 'agent-a'}
+        manifest['visualization'] = {'beneficial': True, 'reason': 'needed', 'figure_ids': [], 'reviewed_by': 'figure-reviewer'}
+        self.n._save(manifest)
+        report = self.n.audit(include_knowledge=False)
+        self.assertNotIn('self_reviewed_visualization', report['by_code'])
+        self.assertNotIn('no_visual_summary', report['by_code'])
+
     def test_audit_reports_that_it_is_not_a_judgement(self):
         # The boundary matters: code checks consistency, a reviewer checks inference.
         self.n.checkpoint(self.eid, 'a', 'method', 'Ran the analysis')

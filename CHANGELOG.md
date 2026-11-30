@@ -34,6 +34,53 @@ recorded under `0.11.9`, which is the release that shipped it.
 
 ## [Unreleased]
 
+## [0.18.1] - 2026-11-20
+
+A provenance question with a licensing answer: should the three figure skills be vendored into this
+repository? They are documented as external dependencies instead.
+
+### Changed
+- Docs:
+  - `docs/figure-skills.md` records what the figure roles actually depend on and why none of it is
+    copied here: the `figure-style` / `figure-composer` prose is published verbatim by at least four
+    repositories under **both Apache-2.0 and MIT**, so authorship is not establishable, and both are
+    host-kernel-dependent (`import host`, `kernelSkillIds`); `scientific-figure-making` is verifiable
+    (`ChenLiu-1996/figures4papers`) but **CC BY-NC 4.0, non-commercial**, which would attach that
+    restriction to the whole package.
+- Skill:
+  - `levin-figure-composer` now states each dependency's licence status and says explicitly what to do
+    when none is installed: fall back to plain matplotlib plus this plugin's own plotting policy, and
+    still register the figure with full provenance. A missing skill must never mean a missing figure.
+
+## [0.18.0] - 2026-11-20
+
+A record could carry figures, but nothing made them happen, and nothing checked whether anyone but
+their author could read them. Analysis ended up as numbers plus prose that a reader had to take on
+trust.
+
+### Added
+- Records:
+  - `audit` now flags `no_visual_summary` (conclusions with no figure a reader could check),
+    `self_reviewed_visualization` (`visualization.reviewed_by` is the implementer) and
+    `visualization_declared_unnecessary` (visualization declined while the record asserts several
+    conclusions).
+- Skill:
+  - `levin-figure-composer` — per-step decision of *what* to draw and at which grade, routed by
+    destination to `figure-style` / `figure-composer` / `scientific-figure-making`, with the rule
+    that a figure must name the sentence a reader can check against it. Encodes figure-style's own
+    boundary: exploratory plots are drawn plainly, not to publication spec.
+  - `levin-figure-reviewer` — an independent legibility review: font floor, clipping, legend
+    occlusion, colour-blind and greyscale readability, label economy, caption completeness, figure
+    numbering and in-text pointers. Report-only, graded blocking/major/minor.
+
+### Changed
+- Skill:
+  - the runtime skill now names five roles and says which two the working agent drives itself
+    (authoring the figure) and which three must be independent workers.
+
+### Tests
+- 229 cases (226 + no-figure, self-review, and independent-review acceptance).
+
 ## [0.17.0] - 2026-11-20
 
 Three roles, deliberately separated by what each can be trusted to judge. The agent that produced a
