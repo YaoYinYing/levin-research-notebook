@@ -23,6 +23,253 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont, TTFError
 from reportlab.pdfgen.canvas import Canvas
 
+# A palette has to answer two questions at once, and they pull in opposite directions:
+#
+#   "is this the same thing I saw three figures ago?"  -> colour must be a stable key
+#   "can I tell these two apart at all?"               -> colour must be distinguishable
+#
+# Reader feedback found both failures in one report: W/Z were blue/orange in one figure and
+# orange-as-something-else in another, and one panel used orange-vs-green for keep-vs-reject,
+# which a deuteranope reads as one muddy yellow. So these are identity keys, not decoration:
+# a caller asks for "the b1 series" and gets the same colour in every figure of the report.
+PALETTE_ROLES = (
+    "b1",         # first batch / condition A          - blue
+    "b2",         # second batch / condition B         - orange
+    "kept",       # retained / included                - green
+    "dropped",    # excluded / rejected                - deep purple
+    "neutral",    # context only: axes, unlabelled backbone - grey
+    "accent",     # ONE emphasised series              - near-black
+    "signal",     # anomaly / perturbation / error     - dark red
+)
+# Four data colours, chosen so that every pair survives colour-vision deficiency *on colour
+# alone*. The constraint is tight — seven roles with every opposed pair separable has almost no
+# slack — so these were selected by search, and the margin is stated rather than assumed: every
+# pair keeps either >=55% of its normal separation or a >=0.10 luminance gap, with at least
+# 0.059 to spare on the worst pair. test_reporting re-checks that margin, so a future "nicer"
+# hex that eats it fails the suite instead of shipping.
+#
+# The other three roles deliberately do NOT carry that guarantee, because with seven roles it is
+# mathematically impossible — green against red is indistinguishable to a deuteranope, and no
+# palette fixes that. So `accent` and `signal` are auxiliary: use them for one emphasised series
+# or for error marks, always with a second cue (`--` linestyle, a distinct marker, a direct
+# label). `neutral` is context and must never be a data series. This is stated rather than
+# silently approximated — an "accessible palette" that quietly fails on two of its colours is
+# worse than an honest four.
+PALETTE = {
+    "b1":      "#1C4E80",
+    "b2":      "#E69F00",
+    "kept":    "#009E73",
+    "dropped": "#5F3DC4",
+    "neutral": "#7A7A7A",
+    "accent":  "#1A1A1A",
+    "signal":  "#8B1A1A",
+}
+# Roles that may carry categorical meaning on colour alone.
+DATA_ROLES = ("b1", "b2", "kept", "dropped")
+# Pairs a reader must never have to guess. All of these are within DATA_ROLES by construction.
+OPPOSED_ROLES = (
+    ("b1", "b2"), ("kept", "dropped"),
+    ("b1", "kept"), ("b1", "dropped"),
+    ("b2", "kept"), ("b2", "dropped"),
+)
+# Roles that are never a data series: they describe structure around the data (axes, unlabelled
+# backbone, page furniture). A grey compared against a desaturated hue collapses under
+# simulation no matter which grey is chosen, so the honest rule is "grey is context".
+CONTEXT_ROLES = ("neutral",)
+# Roles that need a second visual cue (linestyle, marker, direct label) because their hue is not
+# guaranteed to survive CVD — documented, not enforced, since only the caller knows the context.
+NEEDS_SECOND_CUE = ("accent", "signal", "neutral")
+
+def palette_role(role: str) -> str:
+    """Hex colour for a semantic role. Unknown roles are refused, not guessed.
+
+    A silently invented colour is exactly how the same entity ends up two colours in two
+    figures, so an undefined role is an error the caller should see.
+    """
+    key = str(role or "").strip().lower()
+    if key not in PALETTE:
+        raise ValueError(f"unknown palette role {role!r}; use one of {list(PALETTE)} "
+                         "or pass explicit colours")
+    return PALETTE[key]
+
+
+# Colour-vision-deficiency simulation with the Machado (2009) severity-1.0 matrices, applied in
+# linear RGB. Calibrated by test_reporting.test_cvd_simulation_matches_known_pairs: a deuteranope
+# cannot separate red from green, and can separate Okabe-Ito blue from Okabe-Ito orange. An
+# earlier hand-rounded approximation left red and green 0.49 apart, i.e. it passed a known
+# confusable pair — which is why the calibration test exists.
+_CVD_MATRICES = {
+    "deuteranopia": ((0.367322, 0.860646, -0.227968),
+                     (0.280085, 0.672501, 0.047413),
+                     (-0.011820, 0.042940, 0.968881)),
+    "protanopia":   ((0.152286, 1.052583, -0.204868),
+                     (0.114503, 0.786281, 0.099216),
+                     (-0.003882, -0.048116, 1.051998)),
+    "tritanopia":   ((1.255528, -0.076749, -0.178779),
+                     (-0.078411, 0.930809, 0.147602),
+                     (0.004733, 0.691367, 0.303900)),
+}
+
+
+def _srgb_to_linear(value: float) -> float:
+    return value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4
+
+
+def _linear_to_srgb(value: float) -> float:
+    value = max(0.0, min(1.0, value))
+    return value * 12.92 if value <= 0.0031308 else 1.055 * value ** (1 / 2.4) - 0.055
+
+
+def simulate_cvd(rgb, kind="deuteranopia"):
+    """How a colour looks under that deficiency, in sRGB. Input/output are 0..1 triples."""
+    matrix = _CVD_MATRICES[kind]
+    linear = [_srgb_to_linear(c) for c in rgb]
+    out = [sum(matrix[row][col] * linear[col] for col in range(3)) for row in range(3)]
+    return tuple(_linear_to_srgb(c) for c in out)
+
+
+# Continuous scales are a separate problem from categorical palettes: the question is not
+# "can I tell two series apart" but "does the ramp read the same to everyone". Several widely used
+# defaults fail it — RdYlGn keeps only 6% of its separation under deuteranopia, Spectral about
+# 46% — which is why a pLDDT-style figure can look fine and still be unreadable to a colour-blind
+# reader. These are checked in test_reporting; use one of the safe ones.
+SAFE_CONTINUOUS_SCALES = {
+    "RdYlBu_r": "diverging, direction-preserving; the default choice for a signed quantity",
+    "coolwarm": "diverging, well separated under all three deficiencies",
+    "viridis": "perceptually uniform sequential; safe for magnitude-only data",
+    "cividis": "sequential built for colour-vision deficiency",
+}
+UNSAFE_CONTINUOUS_SCALES = {
+    "RdYlGn": "loses ~94% of its separation under deuteranopia: green and red collapse",
+    "Spectral": "loses ~54%: several stops collide under simulation",
+    "jet": "non-uniform perceptually and known to create phantom gradients",
+}
+
+
+def check_continuous_scale(name: str) -> dict:
+    """Whether a named matplotlib scale is safe, or known to fail. Unknown names are not blessed.
+
+    Returning "unknown" rather than "fine" matters: the point of the list is that someone checked,
+    and a scale nobody checked should not inherit that assurance by default.
+    """
+    key = str(name or "").strip()
+    if key in SAFE_CONTINUOUS_SCALES:
+        return {"scale": key, "safe": True, "note": SAFE_CONTINUOUS_SCALES[key]}
+    if key in UNSAFE_CONTINUOUS_SCALES:
+        return {"scale": key, "safe": False, "note": UNSAFE_CONTINUOUS_SCALES[key]}
+    return {"scale": key, "safe": None,
+            "note": "unchecked scale; verify it survives deuteranopia/protanopia before shipping"}
+
+
+def colour_audit(image_path) -> dict:
+    """Whether a figure's colours stay separable without full colour vision.
+
+    A heuristic, not a guarantee: it quantifies how much meaning rides on a hue difference that
+    collapses under colour-vision deficiency, and how much survives as luminance. Its purpose is
+    to let a report say "checked" instead of "looks fine to me".
+    """
+    from PIL import Image as _Image
+    import numpy as _np
+
+    with _Image.open(image_path) as handle:
+        rgb = _np.asarray(handle.convert("RGB").resize((240, 240)), dtype=_np.float64) / 255.0
+    flat = rgb.reshape(-1, 3)
+    # 24 levels per channel: coarse enough to ignore anti-aliasing, fine enough that two
+    # deliberately different data colours do not merge into one bin. At 10 levels the
+    # audit reported "1 colour" on real figures and passed them without checking anything.
+    keys, counts = _np.unique(_np.round(flat * 24) / 24.0, axis=0, return_counts=True)
+    colours = []
+    for i in _np.argsort(-counts):
+        if counts[i] / len(flat) <= 0.002:
+            continue
+        candidate = tuple(round(float(v), 2) for v in keys[i])
+        if min(candidate) > 0.94:          # page background
+            continue
+        # Near-neutral greys are axes, grids and spine furniture. Comparing them against a data
+        # colour always "fails" (a grey has no hue to lose) and drowns the real finding.
+        if max(candidate) - min(candidate) < 0.06:
+            continue
+        # Alpha blending produces near-duplicates of one colour (a bar at 0.85 alpha and its
+        # fill). Keeping both would report "two colours indistinguishable" about what the reader
+        # sees as one. Absorb a candidate into an existing entry when it is visually the same.
+        if any(sum((x - y) ** 2 for x, y in zip(candidate, kept)) ** 0.5 < 0.13 for kept in colours):
+            continue
+        colours.append(candidate)
+        if len(colours) >= 8:
+            break
+    if len(colours) < 2:
+        return {"colours": colours, "pairs": [], "cvd_confusions": 0,
+                "greyscale_collisions": 0, "verdict": "fewer-than-two-colours",
+                "note": "not enough dominant colours to judge"}
+
+    def distance(a, b):
+        return sum((x - y) ** 2 for x, y in zip(a, b)) ** 0.5
+
+    def luminance(c):
+        return (0.2126 * _srgb_to_linear(c[0]) + 0.7152 * _srgb_to_linear(c[1])
+                + 0.0722 * _srgb_to_linear(c[2]))
+
+    # A continuous ramp (pLDDT shading, a diverging colour scale) is not a set of categories:
+    # its neighbouring steps are meant to be close, and comparing them pairwise would report a
+    # gradient as dozens of conflicts. Detection: an ordering exists whose median step is small.
+    def _is_ramp(tints):
+        if len(tints) < 4:
+            return False
+        best = None
+        for start in range(len(tints)):
+            order = [tints[start]]
+            pool = [c for i, c in enumerate(tints) if i != start]
+            while pool:
+                last = order[-1]
+                nearest = min(pool, key=lambda c: sum((x - y) ** 2 for x, y in zip(last, c)))
+                order.append(nearest)
+                pool.remove(nearest)
+            steps = sorted(distance(order[k], order[k + 1]) for k in range(len(order) - 1))
+            median = steps[len(steps) // 2]
+            if best is None or median < best:
+                best = median
+        return best is not None and best < 0.12
+
+    if _is_ramp(colours):
+        return {"colours": colours, "pairs": [], "cvd_confusions": 0,
+                "greyscale_collisions": 0, "verdict": "continuous-ramp", "ramp": True,
+                "note": "dominant colours form a continuous scale; check that it is perceptually "
+                        "uniform and anchored at a meaningful zero, not that its steps are separable"}
+
+    pairs, confusions, collisions = [], 0, 0
+    for i in range(len(colours)):
+        for j in range(i + 1, len(colours)):
+            a, b = colours[i], colours[j]
+            normal = distance(a, b)
+            if normal < 0.06:              # the same colour twice
+                continue
+            worst_kind, worst = None, 1.0
+            for kind in _CVD_MATRICES:
+                simulated = distance(simulate_cvd(a, kind), simulate_cvd(b, kind))
+                if simulated < worst:
+                    worst_kind, worst = kind, simulated
+            gap = abs(luminance(a) - luminance(b))
+            retained = worst / normal if normal else 1.0
+            pair = {"a": a, "b": b, "distance": round(normal, 3),
+                    "worst_cvd": worst_kind, "cvd_distance": round(worst, 3),
+                    "cvd_retained": round(retained, 3), "luminance_gap": round(gap, 3)}
+            pairs.append(pair)
+            # The failure is not "identical under simulation" — red and green stay ~0.25 apart
+            # for a deuteranope, which is why they are confusable rather than identical. The
+            # failure is "most of the separation rode the lost hue axis, and luminance does not
+            # make up for it".
+            if normal >= 0.20 and retained < 0.55 and gap < 0.10:
+                confusions += 1
+                pair["risk"] = f"hue-only separation (most of it lost under {worst_kind})"
+            elif normal < 0.12 and gap < 0.06:
+                collisions += 1
+                pair["risk"] = "too close even with full colour vision"
+    return {"colours": colours, "pairs": pairs,
+            "cvd_confusions": confusions, "greyscale_collisions": collisions,
+            "verdict": "ok" if confusions == 0 and collisions == 0 else "review",
+            "note": "heuristic on dominant colours; still look at the figure"}
+
+
 MAX_TEXT_CHARS = 200_000
 MAX_FIGURES = 20
 MAX_PAGES = 500

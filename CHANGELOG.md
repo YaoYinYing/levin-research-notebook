@@ -34,6 +34,35 @@ recorded under `0.11.9`, which is the release that shipped it.
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-11-30
+
+Figures in three real reports disagreed on colour, and one encoded keep-vs-reject as orange-vs-green.
+Both are defects a reader meets before any science: the same thing looked like two things, and a
+colour-blind reader could not separate a retained site from a rejected one.
+
+### Added
+- Report:
+  - `palette_role(role)`, `PALETTE`, `DATA_ROLES`, `OPPOSED_ROLES`, `CONTEXT_ROLES`,
+    `NEEDS_SECOND_CUE` — colours as semantic keys, so one entity keeps one colour across a report.
+    The four data roles are separable on colour alone under deuteranopia, protanopia and tritanopia;
+    `accent`/`signal` are documented as needing a second cue and `neutral` as context-only, because
+    seven roles with every pair separable is impossible.
+  - `simulate_cvd(rgb, kind)` with the Machado (2009) matrices, calibrated by a test against known
+    pairs.
+  - `colour_audit(image)` — dominant colours, per-pair separation retained under each deficiency and
+    luminance gap; skips axes greys, recognises continuous ramps, and reports `review` only when
+    meaning rides on a hue that collapses.
+  - `check_continuous_scale(name)` — `RdYlGn` keeps 6% of its separation under deuteranopia and
+    `Spectral` about 46%, so a ramp needs checking too; unchecked names return `safe: None`.
+- Records:
+  - `validate` audits every registered figure with `colour_audit` and warns, naming the worst pair
+    and how much separation survives.
+
+### Fixed
+- Report:
+  - an earlier approximation of the CVD matrices left red and green 0.49 apart, i.e. it reported a
+    known-confusable pair as fine. The calibration test exists because of that.
+
 ## [0.23.1] - 2026-11-30
 
 ### Fixed

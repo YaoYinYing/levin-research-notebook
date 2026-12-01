@@ -873,6 +873,38 @@ class Notebook:
                     + ', '.join(orphans[:6]) + ('…' if len(orphans)>6 else '')
                     + '；在对应 observation/conclusion 的 evidence_ids 里引用该图，'
                       '或在正文用 \\fig{工件ID} 指定引用位置')
+            # Colour legibility belongs here for the same reason glyph coverage does: after
+            # finalize the PDF is already delivered, and "the two conditions looked alike" is
+            # not something a reader can fix. Figures are checked, not the palette in the abstract.
+            try:
+                from reporting import colour_audit
+                risky = []
+                for a in m['artifacts']:
+                    if a.get('role') != 'figure' or a.get('excluded'):
+                        continue
+                    try: _, _, path = self.location(a['location'])
+                    except Exception: continue
+                    if path is None or not path.is_file(): continue
+                    try: verdict = colour_audit(path)
+                    except Exception: continue
+                    # Only a hue-only separation is the reported defect. "Two colours are close
+                    # even in full colour" is a different, milder note and would drown the signal.
+                    if verdict.get('cvd_confusions', 0) > 0:
+                        risky.append((a['id'], verdict))
+                for aid, verdict in risky[:3]:
+                    worst = next((pr for pr in verdict['pairs'] if pr.get('risk')), None)
+                    detail = ''
+                    if worst:
+                        detail = (f"；最差一对 normal={worst['distance']} "
+                                  f"{worst['worst_cvd']} 下仅保留 {worst['cvd_retained']:.0%}"
+                                  f"，亮度差 {worst['luminance_gap']}")
+                    result['warnings'].append(
+                        f'{aid}: 图的配色在色觉障碍下可能不可分（{verdict["cvd_confusions"]} 对）{detail}；'
+                        '改用角色配色（reporting.palette_role: b1/b2/kept/dropped/signal）并加形状第二线索')
+                if len(risky) > 3:
+                    result['warnings'].append(f'另有 {len(risky) - 3} 张图存在同样的配色风险')
+            except Exception:
+                pass  # a colour probe must never make validation fail
             # Glyph coverage belongs in validate: the author can still reword an
             # observation here, whereas after finalize the PDF already has tofu in it.
             try:

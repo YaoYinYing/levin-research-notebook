@@ -106,6 +106,40 @@ several entries is placed at its earliest citation only. What remains — typica
 by a `note` — becomes a plate at the end of 实验结果, and `validate` reports them in one aggregated
 warning, because a plate the prose never points at is a defect the reader cannot fix.
 
+### Colour: roles, not hex codes
+
+Two failures found in real reports: the same entity drawn in different colours across figures (blue
+for b1 in one, blue for "charged residue" in another), and one panel encoding keep-vs-reject as
+orange-vs-green, which a deuteranope reads as one muddy yellow.
+
+So colours are **semantic roles**, and a caller asks for a role:
+
+```python
+from reporting import palette_role, DATA_ROLES, OPPOSED_ROLES
+C_B1, C_B2 = palette_role("b1"), palette_role("b2")     # same everywhere, always
+C_KEEP, C_DROP = palette_role("kept"), palette_role("dropped")
+```
+
+| Role | Meaning | Guarantee |
+|---|---|---|
+| `b1` `b2` `kept` `dropped` | the four data series | separable **on colour alone** under deuteranopia, protanopia and tritanopia, re-checked by the suite |
+| `accent` `signal` | one emphasised series; anomaly/error marks | **needs a second cue** (linestyle, marker, direct label) |
+| `neutral` | axes, unlabelled backbone | context only — never a data series |
+
+Seven roles with every pair separable is impossible — green against red collapses for a
+deuteranope no matter which hex you pick. The honest design is four guaranteed data colours plus
+three auxiliary ones with a documented second cue, rather than a palette that calls itself
+accessible and fails on two of its colours.
+
+**Continuous scales are a separate problem.** `RdYlGn` keeps 6% of its separation under
+deuteranopia; `Spectral` about 46%. Use `check_continuous_scale(name)` before shipping a ramp:
+`RdYlBu_r`, `coolwarm`, `viridis` and `cividis` pass; unchecked names return `safe: None` on
+purpose.
+
+`validate` audits every registered figure with `colour_audit` and warns when meaning rides on a hue
+difference that collapses. It skips greys (axes) and recognises continuous ramps, so the warning
+that does appear is a real one.
+
 ### Fixing the order — and sub-panel labels
 
 By default numbers follow page order: the first figure the reader meets is 图 1. That is right for a

@@ -244,6 +244,89 @@ class ReportingTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.render("正文", numbering="whatever")
 
+    def test_cvd_simulation_matches_known_pairs(self):
+        # Calibration, not decoration: an earlier matrix left red and green 0.49 apart under
+        # deuteranopia, so the checker reported a known-confusable pair as fine.
+        def hex2rgb(value):
+            value = value.lstrip('#')
+            return tuple(int(value[i:i + 2], 16) / 255 for i in (0, 2, 4))
+
+        def distance(a, b):
+            return sum((x - y) ** 2 for x, y in zip(a, b)) ** 0.5
+
+        red, green = hex2rgb('#D62728'), hex2rgb('#3AA757')
+        self.assertGreater(distance(red, green), 0.7)
+        self.assertLess(distance(reporting.simulate_cvd(red), reporting.simulate_cvd(green)), 0.35,
+                        'a deuteranope must lose most of the red/green separation')
+        blue, orange = hex2rgb('#0072B2'), hex2rgb('#E69F00')
+        self.assertGreater(distance(reporting.simulate_cvd(blue), reporting.simulate_cvd(orange)), 0.6,
+                           'Okabe-Ito blue and orange must stay separable to a deuteranope')
+
+    def test_palette_opposed_pairs_survive_cvd(self):
+        # The pairs that carry opposite meaning: condition A vs B, kept vs dropped, kept vs error.
+        # Guaranteeing all twenty-one pairs with seven roles is impossible; these are the ones a
+        # reader must never have to guess.
+        def hex2rgb(value):
+            value = value.lstrip('#')
+            return tuple(int(value[i:i + 2], 16) / 255 for i in (0, 2, 4))
+
+        def distance(a, b):
+            return sum((x - y) ** 2 for x, y in zip(a, b)) ** 0.5
+
+        def luminance(c):
+            return (0.2126 * reporting._srgb_to_linear(c[0]) + 0.7152 * reporting._srgb_to_linear(c[1])
+                    + 0.0722 * reporting._srgb_to_linear(c[2]))
+
+        # Only the data roles are guaranteed on colour alone; accent/signal/neutral are documented
+        # as needing a second cue, because with seven roles the guarantee is impossible.
+        for role in reporting.DATA_ROLES:
+            self.assertIn(role, reporting.PALETTE)
+        for left, right in reporting.OPPOSED_ROLES:
+            with self.subTest(pair=(left, right)):
+                a, b = hex2rgb(reporting.palette_role(left)), hex2rgb(reporting.palette_role(right))
+                normal = distance(a, b)
+                worst = min(distance(reporting.simulate_cvd(a, kind), reporting.simulate_cvd(b, kind))
+                            for kind in reporting._CVD_MATRICES)
+                gap = abs(luminance(a) - luminance(b))
+                self.assertFalse(normal >= 0.20 and worst / normal < 0.55 and gap < 0.10,
+                                 f'{left}/{right} is separated only by hue a colour-blind reader loses')
+
+    def test_continuous_scale_guidance_matches_measurement(self):
+        # RdYlGn measures at 6% retention under deuteranopia in this very module, so a "safe"
+        # verdict for it would be self-contradiction; the list has to agree with the maths.
+        self.assertTrue(reporting.check_continuous_scale('RdYlBu_r')['safe'])
+        self.assertFalse(reporting.check_continuous_scale('RdYlGn')['safe'])
+        self.assertIsNone(reporting.check_continuous_scale('some-new-scale')['safe'],
+                          'an unchecked scale must not inherit a safe verdict')
+
+    def test_an_unknown_palette_role_is_refused(self):
+        self.assertEqual(reporting.palette_role('b1'), reporting.PALETTE['b1'])
+        self.assertEqual(reporting.palette_role(' KEPT '), reporting.PALETTE['kept'])
+        with self.assertRaises(ValueError):
+            reporting.palette_role('top-3')
+
+    def test_colour_audit_flags_a_hue_only_scheme(self):
+        from PIL import Image as _Image, ImageDraw as _ImageDraw
+        target = self.root / 'hue-only.png'
+        image = _Image.new('RGB', (320, 120), (255, 255, 255))
+        draw = _ImageDraw.Draw(image)
+        for index, colour in enumerate(('#E08A1E', '#3AA757', '#D62728')):
+            draw.rectangle([index * 100, 0, (index + 1) * 100, 120], fill=colour)
+        image.save(target)
+        verdict = reporting.colour_audit(target)
+        self.assertEqual(verdict['verdict'], 'review')
+        self.assertGreaterEqual(verdict['cvd_confusions'], 1)
+
+    def test_colour_audit_passes_a_role_palette(self):
+        from PIL import Image as _Image, ImageDraw as _ImageDraw
+        target = self.root / 'role-palette.png'
+        image = _Image.new('RGB', (320, 120), (255, 255, 255))
+        draw = _ImageDraw.Draw(image)
+        for index, role in enumerate(('b1', 'b2', 'kept', 'dropped')):
+            draw.rectangle([index * 80, 0, (index + 1) * 80, 120], fill=reporting.palette_role(role))
+        image.save(target)
+        self.assertEqual(reporting.colour_audit(target)['verdict'], 'ok')
+
     def test_a_figure_no_sentence_cites_still_renders_in_a_named_plate(self):
         from PIL import Image
         target = self.root / "uncited.png"
