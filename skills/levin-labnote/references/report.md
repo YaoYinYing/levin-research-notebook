@@ -124,3 +124,7 @@ Menlo 有 `⇒`，所以拿 mono 检查正文会把一个在 PDF 里仍缺的字
 
 代码栅栏用 Menlo（或平台等宽）并带关键字/字符串/注释高亮，记得给栅栏标语言。图内文字用
 matplotlib 的 Arial + 黑体，图注用正文字体。
+
+## 给研究者的阅读版
+
+交付给人阅读时，收尾默认在 `finalize` 填 `brief`。要汇报一组已完成的实验，用 `research_record_publish` 选择各自的报告快照。按“问题、实际方法、结果、判断、局限”写，运行日志交给档案。写作示例、图注和可编辑图表参数见[阅读版写作指南](../../levin-research-notebook-runtime/references/reader.md)。

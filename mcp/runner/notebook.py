@@ -821,11 +821,15 @@ class Notebook:
             if not (d/'record.md').is_file(): result['errors'].append('record.md missing')
             elif (d/"record.md").read_text(encoding="utf-8")!=self.markdown(m): result['warnings'].append('record.md differs from generated manifest view; preserve edits in notes.md')
             for report in m['reports']:
-                for key in ('source_path','pdf_path'):
+                for key in ('source_path','pdf_path','audit_source_path','audit_pdf_path','pptx_path','benchling_path','provenance_path'):
                     if report.get(key):
                         p=self.workspace/report[key]
                         if not p.is_file(): result['errors'].append(f'Missing report {key}')
                         elif report.get(key+'_sha256') and digest(p)!=report[key+'_sha256']: result['errors'].append(f'Changed report {key}')
+                if report.get('provenance_path') and not result['errors']:
+                    from publication import verify_exports
+                    receipt = self._guard(self.workspace/report['provenance_path'])
+                    verify_exports(self, receipt.parent, json.loads(receipt.read_text(encoding='utf-8')), assets_only=True)
             # Which report is "the" report was previously only answerable by filtering
             # manifest.reports by hand, and blocked attempts (source folder, no PDF) look
             # like results in a directory listing.
@@ -923,7 +927,7 @@ class Notebook:
             return {'ok':True,'experiment_id':eid,**result}
         except Exception as e: return {'ok':True,'experiment_id':eid,'valid':False,'errors':[str(e)],'warnings':[]}
 
-    def finalize(self,eid,execution_status,interpretation,limitations,visualization,request_id=None,lessons=None,plans=None,strategy=None,method_plan=None,materials=None,results=None,footnotes=None,remote_space=None,purpose='',environment_location='',search_strategy=None,references=None,synthesis='',citations=None,extra_sections=None,record_type=None,bibtex=None,bibtex_path=None,reference_sections=None,quantities=None,font_profile=None,skills=None):
+    def finalize(self,eid,execution_status,interpretation,limitations,visualization,request_id=None,lessons=None,plans=None,strategy=None,method_plan=None,materials=None,results=None,footnotes=None,remote_space=None,purpose='',environment_location='',search_strategy=None,references=None,synthesis='',citations=None,extra_sections=None,record_type=None,bibtex=None,bibtex_path=None,reference_sections=None,quantities=None,font_profile=None,skills=None,brief=None):
         # None means the caller omitted the field (keep what is stored); an explicit empty
         # list is a real request to clear it. Without this distinction a finalize that only
         # adds artifacts silently wiped lessons/plans/results in a real campaign.
@@ -1019,6 +1023,10 @@ class Notebook:
                      bibtex_source=bib_source, bibtex_warnings=bib_warnings,
                      citations=list(citations),extra_sections=list(extra_sections),record_type=record_type,
                      reference_sections=ref_sections,quantities=qty,font_profile=font_profile,skills=skill_list)
+        if brief is not None:
+            from publication import checked, BRIEF
+            checked(BRIEF, brief)
+            payload['brief'] = brief
         def change(m):
             # Scalar fields are always replaced (they are required or additive); list- and
             # dict-valued fields only when the caller actually passed them.
@@ -1103,6 +1111,28 @@ class Notebook:
                                        font_profile=font_profile or m.get('font_profile'),
                                        numbering='declared' if declared else 'appearance',
                                        figure_labels=labels)
+                    if brief is not None:
+                        import tempfile
+                        from publication import render_bundle, paths, writing_notes
+                        # The archive and the reading copy share one immutable source revision.
+                        # Expose the reading bundle only after all its formats have rendered.
+                        reading = d/'reading'
+                        with tempfile.TemporaryDirectory(dir=d) as stage:
+                            bundle = Path(stage)/'bundle'
+                            bundle.mkdir()
+                            info = render_bundle(self, bundle, brief, [(snapshot_manifest, record)])
+                            os.replace(bundle, reading)
+                        record.update(audit_source_path=record['source_path'],
+                                      audit_source_path_sha256=record['source_path_sha256'],
+                                      audit_pdf_path=str(pdf.relative_to(self.workspace)),
+                                      audit_pdf_path_sha256=digest(pdf), **paths(self, reading))
+                        pdf = reading/'report.pdf'
+                        info['pdf_path'] = str(pdf)
+                        record['writing_notes'] = writing_notes(brief)
+                        if 'period' in brief:
+                            record['experiment_period'] = brief['period']
+                        for key in ('source_path', 'pptx_path', 'benchling_path', 'provenance_path'):
+                            record[key+'_sha256'] = digest(self.workspace/record[key])
                     record.update(pdf_path=str(pdf.relative_to(self.workspace)),pdf_path_sha256=digest(pdf),render_state='success',renderer=info)
                     # Which faces a report actually used belongs in the record: a
                     # silent fallback is otherwise invisible after the fact.

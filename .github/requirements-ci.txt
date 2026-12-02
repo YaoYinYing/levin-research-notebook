@@ -10,6 +10,7 @@ filelock==3.16.1
 reportlab==4.2.5
 matplotlib==3.9.4
 bibtexparser==2.1.0
+python-pptx==1.0.2
 # --- end of runtime pins ---
 #
 # Zone 2: what the *tests* need on top of the runtime pins.

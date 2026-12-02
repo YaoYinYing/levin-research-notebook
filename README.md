@@ -1,6 +1,6 @@
 # Levin Research Notebook
 
-A personal Levin plugin (v0.24.0) that keeps scientific evidence alive past the chat window. It is a
+A personal Levin plugin (v0.25.0) that keeps scientific evidence alive past the chat window. It is a
 **record-lifecycle** plugin over a real filesystem workspace: it records what was done, what produced
 it, and what was concluded. It does **not** run your science — compute stays in Levin Jobs, Slurm, or
 your own process, and this plugin captures their provenance.
@@ -9,6 +9,7 @@ The `research_record_*` tools maintain one canonical `manifest.json` per experim
 `research_knowledge_*` tools keep reusable findings with checked references to those records.
 `finalize` emits editable Markdown/Quarto/LaTeX sources and a fixed-layout PDF. No database, no
 service, no network, no telemetry, no LLM in the write path.
+A [reader brief](skills/levin-research-notebook-runtime/references/reader.md) delivers a results-first PDF, copyable Benchling text and editable PowerPoint slides from the same evidence.
 
 **Start here:** [why this and not an ELN](docs/why-not-an-eln.md) ·
 [the five stages with a real transcript](docs/lifecycle.md) ·
@@ -16,8 +17,8 @@ service, no network, no telemetry, no LLM in the write path.
 
 ## Quickstart
 
-The plugin runtime installs five pinned packages (`jsonschema`, `filelock`, `reportlab`, `matplotlib`,
-`bibtexparser`). For development, install the test dependencies as well; `compile` vendors the SDK
+The plugin runtime installs six pinned packages (`jsonschema`, `filelock`, `reportlab`, `matplotlib`,
+`bibtexparser`, `python-pptx`). For development, install the test dependencies as well; `compile` vendors the SDK
 that the schema tests import:
 
 ```bash
@@ -89,6 +90,7 @@ is the authority and is not restated here.
 | `research_record_register_run` | execution provenance — backend, host, command, environment, seeds, inputs, outputs |
 | `research_record_validate` | read-only structural check **plus** every gate `finalize` will apply |
 | `research_record_finalize` | emit report sources and the PDF; commit terminal status only if the gates pass |
+| `research_record_publish` | assemble a reader PDF, Benchling copy and editable slides from one or more specified report snapshots |
 | `research_record_prune_reports` | delete old PDF snapshot folders on explicit request; `dry_run` lists first |
 | `research_record_prune_revisions` | delete old revision snapshots, keeping the newest N; hand-edit copies are never removed (`dry_run` lists first) |
 | `research_record_suspend` | pause or resume recording so out-of-scope work (debugging the tooling) cannot enter the record |

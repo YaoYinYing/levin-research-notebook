@@ -17,6 +17,7 @@ Usage:
 from __future__ import annotations
 
 import re
+from pathlib import Path
 
 LATIN_FAMILY = "Arial"
 CJK_FILES = (
@@ -37,13 +38,11 @@ def cjk_font(size: float | None = None):
     """FontProperties for the first available Heiti face."""
     from matplotlib import font_manager as fm
     for path in CJK_FILES:
-        try:
+        if Path(path).is_file():
             return fm.FontProperties(fname=path, size=size)
-        except Exception:
-            continue
     for family in ("Heiti TC", "Songti SC", "Noto Sans CJK SC", "SimHei"):
         try:
-            return fm.FontProperties(family=family, size=size)
+            return fm.FontProperties(fname=fm.findfont(family, fallback_to_default=False), size=size)
         except Exception:
             continue
     return fm.FontProperties(size=size)
@@ -54,12 +53,24 @@ def font_for(text: str, size: float | None = None):
     return cjk_font(size) if has_cjk(text) else fm.FontProperties(family=LATIN_FAMILY, size=size)
 
 
-def apply_plot_style() -> dict:
+def apply_plot_style(destination: str = "report") -> dict:
     import matplotlib
     from matplotlib import font_manager as fm
     names = {font.name for font in fm.fontManager.ttflist}
     latin = LATIN_FAMILY if LATIN_FAMILY in names else "DejaVu Sans"
+    if destination not in ("report", "slide"):
+        raise ValueError("destination must be report or slide")
+    size = 12 if destination == "report" else 18
     matplotlib.rcParams.update({
+        "font.size": size,
+        "axes.labelsize": size,
+        "axes.titlesize": size + 2,
+        "xtick.labelsize": size - 1,
+        "ytick.labelsize": size - 1,
+        "legend.fontsize": size - 1,
+        "axes.spines.top": False,
+        "axes.spines.right": False,
+        "savefig.dpi": 300,
         "font.family": "sans-serif",
         "font.sans-serif": [latin],
         "axes.unicode_minus": False,
@@ -67,12 +78,14 @@ def apply_plot_style() -> dict:
         "ps.fonttype": 42,
         "svg.fonttype": "none",
     })
-    return {"latin": latin, "cjk_file": next((p for p in CJK_FILES if __import__("os").path.exists(p)), None)}
+    return {"latin": latin, "cjk_file": next((p for p in CJK_FILES if Path(p).is_file()), None)}
 
 
 def label_axes(ax, *, title: str | None = None, xlabel: str | None = None, ylabel: str | None = None,
-               size: float = 10) -> None:
+               size: float | None = None) -> None:
     """Set axis text with the correct family per string."""
+    from matplotlib import rcParams
+    size = rcParams["font.size"] if size is None else size
     if title is not None:
         ax.set_title(title, fontproperties=font_for(title, size + 1))
     if xlabel is not None:
@@ -83,7 +96,8 @@ def label_axes(ax, *, title: str | None = None, xlabel: str | None = None, ylabe
 
 def legend_with_style(ax, **kwargs):
     _handles, texts = ax.get_legend_handles_labels()
-    prop = cjk_font(kwargs.pop("fontsize", 8)) if any(has_cjk(str(t)) for t in texts) else None
+    from matplotlib import rcParams
+    prop = cjk_font(kwargs.pop("fontsize", rcParams["legend.fontsize"])) if any(has_cjk(str(t)) for t in texts) else None
     kwargs.setdefault("frameon", False)
     return ax.legend(prop=prop, **kwargs) if prop else ax.legend(**kwargs)
 

@@ -19,6 +19,7 @@ address a Remote job workspace for notebook writes (register HPC data as externa
 | What this record needs installed, and who agreed | [capabilities](references/capabilities.md) |
 | First call, resuming, workspace layout | [start](references/start.md) |
 | Checkpoints, artifacts, runs, references, remote data | [evidence](references/evidence.md) |
+| Human-facing report, Benchling entry, progress slide, or multi-record summary | [write the reader brief](references/reader.md) at finalize or publish |
 | Report sections, numbers, math, figures, fonts | [report](references/report.md) |
 | Citing papers, BibTeX, reference list | [bibliography](references/bibliography.md) |
 | validate, finalize, space accounting, pruning | [finalize](references/finalize.md) |
@@ -43,7 +44,7 @@ finalize, in that order, and each file is short enough to load when its stage be
    `conditional` entries for counterfactual reasoning (requires `refers_to`, no `evidence_ids`).
 3. `research_record_register_artifact` / `research_record_register_run` — the evidence itself.
 4. `research_record_validate` — structural validity now plus every gate `finalize` will apply.
-5. `research_record_finalize` — sources, PDF, space accounting; then `prune_reports` / 
+5. `research_record_finalize` — for a human report, submit a [brief](references/reader.md) by default. The archive stays available. Then use `prune_reports` /
    `prune_revisions` if needed.
 
 `research_knowledge_*` is the **other** family: it records what is now *known*, not what was done.

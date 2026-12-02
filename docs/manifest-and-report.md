@@ -1,5 +1,7 @@
 # Every manifest field: where it comes from, and what the report does with it
 
+An optional author-selected reading copy uses the same source revision as the detailed archive. Without a brief, the original archive contract applies. The [reader guide](../skills/levin-research-notebook-runtime/references/reader.md) describes both finalize and multi-snapshot publishing.
+
 This page exists because the two questions get conflated and then answered wrongly. "Where does this
 field come from" is a question about calls. "Does it reach the report" is a question about rendering.
 A field can be written by one call and used by the other in a non-obvious way, and a substantial group

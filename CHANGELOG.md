@@ -34,6 +34,11 @@ recorded under `0.11.9`, which is the release that shipped it.
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-02
+
+- **Report.** Author a reader brief at finalize, or publish selected delivered snapshots together. The reading copy has a TL;DR, time interval, evidence-backed findings, limitations, and local Benchling attachments. A separate provenance receipt and the detailed archive retain machine records.
+- **Figures.** A selected CSV drives both the result table and an editable PowerPoint chart. Registered images are checked against their snapshot before copying. The bundled plotting helper supports report and slide sizes.
+
 ## [0.24.0] - 2026-11-30
 
 Figures in three real reports disagreed on colour, and one encoded keep-vs-reject as orange-vs-green.

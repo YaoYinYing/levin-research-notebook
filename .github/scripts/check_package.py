@@ -14,7 +14,7 @@ Checks
 2. ``.levin-plugin/plugin.json`` version, ``.levin-plugin/sdk.json`` version,
    ``plugin_spec.py`` version and the release tag all agree.
 3. ``plugin_spec.py`` imports against the package's own vendored SDK and declares
-   the eight ``research_record_*`` tools.
+   the core ``research_record_*`` tools.
 4. ``levin_plugin_sdk.compiler.validate_compiled_plugin`` accepts the package (this
    is the Creator's own check: manifest, sdk metadata, .mcp.json, entrypoint and
    the vendored SDK file set must all be the deterministic output of the spec).
@@ -54,6 +54,7 @@ EXPECTED_TOOLS = (
     "research_record_register_run",
     "research_record_validate",
     "research_record_finalize",
+    "research_record_publish",
     "research_record_prune_reports",
     "research_record_index",
 )

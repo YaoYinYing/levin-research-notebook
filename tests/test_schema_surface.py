@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "mcp" / "runner"))
 sys.path.insert(0, str(ROOT / ".levin-plugin" / "vendor" / "python"))
 
 
@@ -25,6 +26,10 @@ class SchemaSurfaceTests(unittest.TestCase):
         if nested:
             schema = schema["properties"][nested]
         return set(schema.get("properties", {}))
+
+    def test_human_reading_copy_on_both_entry_points(self):
+        self.assertIn("brief", self.props("research_record_finalize"))
+        self.assertTrue({"brief", "sources"} <= self.props("research_record_publish"))
 
     def test_init_exposes_expected_result(self):
         self.assertIn("expected_result", self.props("research_record_init"))

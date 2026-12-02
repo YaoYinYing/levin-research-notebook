@@ -1,5 +1,7 @@
 # Closing a record: validate, finalize, space, pruning
 
+For a human deliverable, include the [reader brief](reader.md) at finalize.
+
 ## validate
 
 `research_record_validate(experiment_id)` is read-only. It reports two different things and it is worth

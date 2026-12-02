@@ -86,7 +86,9 @@ levin_notebook/experiments/<exp-id>/
 levin_notebook/index.md
 ```
 
-**报告结构**固定九节：标题 + 时间区间 → 三句摘要 + 基本情况表 → 1 目的 → 2 策略 → 3 方法与计划 →
+给研究者交付阅读版时，默认在 finalize 提交带证据的 `brief`，参见[阅读版](references/report.md#给研究者的阅读版)。
+
+**完整档案结构**固定九节：标题 + 时间区间 → 三句摘要 + 基本情况表 → 1 目的 → 2 策略 → 3 方法与计划 →
 4 材料 → 5 结果（5.1 看到 / 5.2 没看到 / 5.3 意外与处置 / 5.4 量纲核对）→ 6 结论和不足 →
 7 下一步 → 8 经验教训 → 9 空间统计 → 尾注 → 分页 → 工件与溯源。`record_type`
 （`experiment`/`analysis`/`literature_review`）只换中段。分节与字段对照见

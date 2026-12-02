@@ -1058,7 +1058,7 @@ class _Layout:
             self.y = top - height
         self.y -= after
 
-    def table(self, header: list[str], rows: list[list[str]], *, size: float = 8.5) -> None:
+    def table(self, header: list[str], rows: list[list[str]], *, size: float = 8.5, comparison=False) -> None:
         """Fixed-layout grid: wrapped cells, per-run fonts, header repeated after a page break.
 
         Wide tables shrink their type and truncate over-long cells; the full text stays in
@@ -1146,6 +1146,9 @@ class _Layout:
                     for other in pending:
                         widths[other] = remaining / len(pending)
                     break
+
+        if comparison and columns > 1:
+            widths = [self.usable * .44] + [self.usable * .56 / (columns - 1)] * (columns - 1)
 
         def wrap(cell: str, width: float, bold: bool = False):
             limit = max(width - padding * 2, size * 2)
@@ -1326,12 +1329,12 @@ FIGURE_MIN_HEIGHT = 0.30           # below this the caption crowd out the plot i
 _FIGURE_REF = re.compile(r"\\fig\{([^{}]+)\}")
 
 
-def _place_figure(layout, canvas, path: Path, caption: str, artifact_id: str, label) -> None:
+def _place_figure(layout, canvas, path: Path, caption: str, artifact_id: str, label, *, reader_layout=False) -> None:
     """Draw one figure at the largest size that still fits, caption directly beneath."""
     with _figure_image(path) as image:
         printable = layout.height - 2 * layout.margin
         caption_room = 74.0
-        target = printable * FIGURE_HEIGHT_FRACTION
+        target = printable * (0.27 if reader_layout else FIGURE_HEIGHT_FRACTION)
         scale = min(layout.usable / image.width, target / image.height)
         height = image.height * scale
         # Only start a new page when the remaining space cannot hold a readable
@@ -1350,7 +1353,8 @@ def _place_figure(layout, canvas, path: Path, caption: str, artifact_id: str, la
                          layout.y, width=width, height=height, mask="auto")
     layout.y -= 10
     layout.rich(f"图 {label}. " + " ".join(caption.splitlines()), size=9, after=2)
-    layout.rich(f"工件：`{artifact_id}`", size=8, after=14)
+    if not reader_layout:
+        layout.rich(f"工件：`{artifact_id}`", size=8, after=14)
 
 
 MATHTEXT_DPI = 400
@@ -1706,3 +1710,68 @@ def render_report(markdown_text: str, output_path: Path, *, title: str,
                       "resolved": dict(layout.fonts["used"]),
                       "cjk_available": layout.fonts["cjk_available"],
                       "notes": list(layout.fonts["notes"])}}
+
+
+def render_reader(directory, brief, period, people, sections, sources, font_profile=None):
+    """Lay out the reading copy from its semantic sections, with real PDF outline targets."""
+    path = directory / "report.pdf"
+    buffer = BytesIO()
+    canvas = Canvas(buffer, pagesize=A4, pageCompression=1, invariant=1)
+    canvas.setTitle(brief["title"])
+    canvas.setAuthor("、".join(people) or "Levin Research Notebook")
+    layout = _Layout(canvas, font_profile or DEFAULT_PROFILE)
+    headings = 0
+
+    def heading(value, *, keep=52):
+        nonlocal headings
+        layout.need(keep)
+        headings += 1
+        key = f"heading-{headings}"
+        canvas.bookmarkHorizontalAbsolute(key, layout.y)
+        canvas.addOutlineEntry(_plain(value), key)
+        canvas.setFillColorRGB(.06, .31, .32)
+        layout.rich(value, size=14, bold=True, after=4)
+        canvas.setFillGray(0)
+
+    layout.rich(period + ("　　实施人　" + "、".join(people) if people else ""),
+                size=9, after=2)
+    layout.rule()
+    layout.rich(brief["title"], size=23, bold=True, after=8)
+    heading("TL;DR")
+    layout.rich(brief["tldr"], size=12, after=10)
+    heading("研究问题与方法")
+    layout.rich(brief["question"], size=11, after=2)
+    layout.rich(brief["method"], size=10.5, after=9)
+    figure_number = 0
+    for section in sections:
+        # Leave room for the beginning of the evidence when a short section flows
+        # across a page boundary. Long narratives can still span multiple pages.
+        keep = 345 if "image" in section else (145 if "table" in section else 62)
+        heading(section["heading"], keep=keep)
+        layout.rich(section["text"], size=10.5, after=4)
+        if "table" in section:
+            spec = section["comparison"]
+            layout.rich(f"{spec['caption']}（{spec['unit']}）", size=9.5, bold=True, after=4)
+            layout.table(section["table"][0], section["table"][1:], size=10, comparison=True)
+        if "image" in section:
+            figure_number += 1
+            _place_figure(layout, canvas, directory/section["image"], section["figure"]["caption"],
+                          section["figure"]["id"], figure_number, reader_layout=True)
+        canvas.setFillGray(.34)
+        layout.rich(section["citation"], size=8.5, after=8)
+        canvas.setFillGray(0)
+    heading("适用范围")
+    layout.rich(brief["limits"], size=10.5, after=6)
+    if brief.get("next_step"):
+        heading("下一步")
+        layout.rich(brief["next_step"], size=10.5, after=6)
+    heading("记录来源", keep=34)
+    for i, label in enumerate(sources, 1):
+        layout.rich(f"{i}. {label}", size=8.5, after=2)
+    pages = layout.finish()
+    path.write_bytes(buffer.getvalue())
+    return {"pdf_path": str(path), "pages": pages, "renderer": f"reportlab-{reportlab.Version}",
+            "unsupported_codepoints": [f"U+{n:04X}" for n in sorted(layout.unsupported)],
+            "transliterated_codepoints": [f"U+{n:04X}" for n in sorted(layout.transliterated)],
+            "fonts": {"profile": layout.fonts["profile"], "resolved": dict(layout.fonts["used"]),
+                      "cjk_available": layout.fonts["cjk_available"], "notes": list(layout.fonts["notes"])}}

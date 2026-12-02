@@ -93,3 +93,5 @@ manifest 条目。
 - blocked 尝试上 `execution_status` 变成 `failed`，那是从失败的 run 继承来的，不是这次阻断导致的。
 - 少了 `interpretation` 的记录，manifest 再完美也 finalize 不了：门禁卡的是科学表述，不是 schema。
 - 图丢了或读不出来会让渲染失败；源码会保留，修法是刷新那个工件再 finalize。
+
+读者交付请在上述调用中加 `brief`。返回的 `source_path`、`pdf_path` 指向阅读版，`pptx_path` 指向可编辑进展页，完整档案另见 `audit_source_path` 和 `audit_pdf_path`。见[阅读版](report.md#给研究者的阅读版)。

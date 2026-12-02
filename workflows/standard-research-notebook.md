@@ -35,6 +35,8 @@ scientific reason. Never silently finalize a success that claims figures it does
 | 11 | PDF | pinned ReportLab in `finalize` | external Quarto/Typst on `report.qmd`, register output | keep editable source, `render_state=failed` |
 | 12 | Index/search | `research_record_index` | `grep` over manifests | filesystem search |
 
+For a human deliverable, submit the [reader brief](../skills/levin-research-notebook-runtime/references/reader.md) with finalize. For a project update, publish the selected delivered report snapshots together.
+
 ## Minimal end-to-end call order
 
 ```text

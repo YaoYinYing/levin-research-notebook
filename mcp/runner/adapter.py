@@ -6,7 +6,7 @@ from levin_plugin_sdk import PluginError
 
 def preflight(context, arguments):
     checks=[]
-    for package in ('jsonschema','filelock','reportlab','matplotlib'):
+    for package in ('jsonschema','filelock','reportlab','matplotlib','python-pptx'):
         try: checks.append({'name':package,'ready':True,'version':importlib.metadata.version(package)})
         except importlib.metadata.PackageNotFoundError: checks.append({'name':package,'ready':False})
     ready=all(c['ready'] for c in checks)
@@ -30,6 +30,9 @@ def invoke(operation, arguments):
     try:
         from notebook import Notebook, NotebookError
         n=Notebook(workspace)
+        if operation=='publish':
+            from publication import publish
+            return publish(n, a['sources'], a['brief'])
         if operation=='init': return n.init(**a)
         if operation=='checkpoint':
             a['eid']=a.pop('experiment_id'); a['body']=a.pop('text')
@@ -64,6 +67,7 @@ def invoke(operation, arguments):
         raise PluginError(str(e),code='notebook_validation_error',stage=operation) from e
 
 
+def research_record_publish(context,arguments): return invoke('publish',arguments)
 def research_record_init(context,arguments): return invoke('init',arguments)
 def research_record_checkpoint(context,arguments): return invoke('checkpoint',arguments)
 def research_record_register_artifact(context,arguments): return invoke('register_artifact',arguments)

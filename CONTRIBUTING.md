@@ -26,9 +26,9 @@ imports the copy next to it. Change both or neither; a `diff` between them is th
 
 ## Setting up
 
-The plugin's managed runtime installs five pinned packages
+The plugin's managed runtime installs six pinned packages
 (`jsonschema==4.23.0`, `filelock==3.16.1`, `reportlab==4.2.5`, `matplotlib==3.9.4`,
-`bibtexparser==2.1.0`) declared in `plugin_spec.py`. If Levin has already deployed the plugin, that
+`bibtexparser==2.1.0`, `python-pptx==1.0.2`) declared in `plugin_spec.py`. If Levin has already deployed the plugin, that
 environment exists under the Levin application-support directory and can run the suite directly:
 
 ```bash
@@ -181,7 +181,7 @@ step, ask rather than editing a workflow.
 
 ## Style
 
-- Python: standard library plus the five pins; no new runtime dependency without a reason that
+- Python: standard library plus the runtime pins; no new runtime dependency without a reason that
   survives the README's "no service, no network" claim. Type hints are welcome, not required.
 - Prose in the repository is English; the report's own section names, table headers and generated
   lines are Chinese because the reports are. Do not translate the template.

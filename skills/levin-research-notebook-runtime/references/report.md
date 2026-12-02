@@ -1,5 +1,7 @@
 # The report: sections, numbers, figures, fonts
 
+For a human deliverable, include the [reader brief](reader.md) at finalize.
+
 ## Section map
 
 The report is a fixed spine with a per-type middle chosen by `record_type`. Empty fields render as

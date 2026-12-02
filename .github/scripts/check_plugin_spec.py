@@ -6,7 +6,7 @@ so this script does the parts that need no app:
 
 1. import ``mcp/runner/plugin_spec.py`` (needs ``levin_plugin_sdk`` on the path)
    and assert it exports ``plugin = Plugin(...)``;
-2. assert the plugin declares the eight ``research_record_*`` tools plus the
+2. assert the plugin declares the core ``research_record_*`` tools plus the
    ``preflight`` metadata probe, each with a handler that actually exists in
    ``mcp/runner/adapter.py``;
 3. validate every tool ``input_schema`` against the JSON Schema 2020-12
@@ -34,6 +34,7 @@ EXPECTED_TOOLS = (
     "research_record_register_run",
     "research_record_validate",
     "research_record_finalize",
+    "research_record_publish",
     "research_record_prune_reports",
     "research_record_index",
 )
