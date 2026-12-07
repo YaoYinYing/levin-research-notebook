@@ -2,7 +2,7 @@ from levin_plugin_sdk import Plugin, PythonRuntime, RuntimeCommand
 from reader_schema import BRIEF, SOURCES
 
 plugin = Plugin(
-    id='levin-research-notebook',version='0.25.0',display_name='Levin Research Notebook',
+    id='levin-research-notebook',version='0.26.0',display_name='Levin Research Notebook',
     description='Filesystem research evidence, experiment provenance and editable scientific reports.',
     server_name='runner',runtime=PythonRuntime(id='runner',python='3.11',project='./mcp/runner',cache_key='runner',
         packages=('jsonschema==4.23.0','filelock==3.16.1','reportlab==4.2.5','matplotlib==3.9.4','bibtexparser==2.1.0','python-pptx==1.0.2'),
@@ -30,6 +30,35 @@ visual=obj({'beneficial':{'type':'boolean'},'reason':string(),'figure_ids':ids()
         'items':{'oneOf':[{'type':'string','maxLength':120},{'type':'object','additionalProperties':False,'required':['id'],'properties':{'id':{'type':'string','maxLength':120},'label':{'type':'string','maxLength':12,'description':'Printed after 图, e.g. 2a.'}}}]}},
     'reviewed_by':string(100)},('beneficial','reason','figure_ids','reviewed_by'))
 fake='exp-'+'0'*32
+remote_inventory = {'type':'object','maxProperties':8,'additionalProperties':True,
+    'required':['root','complete','entries'], 'properties':{'root':string(4096),
+    'complete':{'type':'boolean'},'entries':{'type':'object','maxProperties':20000}}}
+governance_defs = [
+ ('enable', 'Opt this project into notebook governance. Preserve existing AGENTS.md and add a managed instruction block. Activation is instruction-driven; host interception is unavailable.',
+  obj({**common}, ('workspace_dir',)), {}, True),
+ ('begin', 'Before scientific execution, bind a stable task and session to an experiment, allocate local and optional remote directories and capture a bounded local baseline. Resumes existing bindings.',
+  obj({**common,'task_id':agent,'session_id':agent,'agent_id':agent,'title':string(300),'objective':string(),
+       'experiment_id':eid['experiment_id'],
+       'remote':obj({'host':agent,'root':string(4096)},('host','root')),
+       'remote_inventory':remote_inventory}, ('workspace_dir','task_id','session_id','agent_id','title','objective')),
+  {'task_id':'smoke','session_id':'session','agent_id':'contract','title':'Smoke','objective':'Preview','preview':True}, True),
+ ('check', 'Check declared local or remote output paths against a task allocation before execution. Returns allow/deny and reasons. Does not intercept commands or enforce filesystem permissions.',
+  obj({**common,'task_id':agent,'agent_id':agent,'paths':{'type':'array','items':string(4096),'minItems':1,'maxItems':200},'host':agent},
+      ('workspace_dir','task_id','agent_id','paths')), {'task_id':'smoke','agent_id':'contract','paths':['output.csv'],'preview':True}, False),
+ ('audit', 'Capture bounded metadata changes since task allocation, identify unregistered files and writes outside task directories, and persist an audit receipt. Optional remote inventory is caller-supplied, not independently verified.',
+  obj({**common,'task_id':agent,'remote_inventory':remote_inventory}, ('workspace_dir','task_id')),
+  {'task_id':'smoke','preview':True}, True),
+]
+for suffix, description, schema, fixture, mutation in governance_defs:
+    plugin.tool('research_workspace_' + suffix, description=description,
+        handler='adapter:research_workspace_' + suffix, input_schema=schema,
+        success_fixture={'workspace_dir':'__LEVIN_CONTRACT_WORKSPACE__', **fixture}, timeout_ms=60000,
+        runtime_contract={'effect':'file_mutation' if mutation else 'read','scope':'workspace',
+            'parallelism':'parallel','artifactPolicy':'none','durationClass':'short','contextPolicy':'inline',
+            'permissionClass':'workspace' if mutation else 'none','resumePolicy':'none',
+            'cancellable':'best_effort','modelVisible':'visible','costClass':'low'},
+        foreground_reason='Project instructions, directory allocation and bounded metadata inventory.' if mutation else None)
+
 DEFS=[
  ('init','Initialize or resume an experiment by stable task identity; allocate per-agent scratch and durable Markdown.',obj({**common,'task_id':agent,'agent_id':agent,'title':string(300),'objective':string(),'hypothesis':{'type':'string','maxLength':20000},'expected_result':{'type':'string','maxLength':20000},'purpose':{'type':'string','maxLength':20000},'environment_location':{'type':'string','maxLength':4096},'implementer':{'type':'object','additionalProperties':False,'properties':{'kind':{'enum':['user','agent']},'name':{'type':'string','maxLength':200},'model':{'type':'string','maxLength':200}},'required':['kind']},'record_type':{'enum':['experiment','analysis','literature_review']},'derived_from':{'type':'array','maxItems':50,'description':'Parent experiment ids this record derives from; declare the campaign hierarchy so cross-record artifact references are legible.','items':{'type':'string','pattern':'^exp-[0-9a-f]{32}$'}},'experiment_id':eid['experiment_id'],'retention':string()},('workspace_dir','task_id','agent_id','title','objective')),{'task_id':'contract-smoke','agent_id':'contract','title':'Contract smoke','objective':'Test record initialization'},True),
  ('checkpoint','Append methods, observations, failures or evidence-linked conclusions; optionally record resumed execution.',obj({**common,**eid,'agent_id':agent,'kind':{'enum':['method','observation','failure','conclusion','conditional','resume','note'],'description':'conditional is counterfactual reasoning: it requires refers_to and no evidence_ids, and renders in 条件推演与可证伪预测.'},'text':string(),'evidence_ids':ids(),'execution_status':state,

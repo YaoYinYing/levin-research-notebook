@@ -28,6 +28,10 @@ import sys
 from pathlib import Path
 
 EXPECTED_TOOLS = (
+    "research_workspace_enable",
+    "research_workspace_begin",
+    "research_workspace_check",
+    "research_workspace_audit",
     "research_record_init",
     "research_record_checkpoint",
     "research_record_register_artifact",
@@ -112,7 +116,7 @@ def check_tools(plugin, root: Path) -> list[str]:
             fail(f"missing metadata probe {name!r}")
         if name not in probes:
             fail(f"tool {name!r} exists but is not a metadata_probe (mode={by_name[name].mode!r})")
-    print(f"ok    {len(EXPECTED_TOOLS)} research_record_* tools declared")
+    print(f"ok    {len(EXPECTED_TOOLS)} core notebook tools declared")
     print(f"ok    metadata probes: {probes}")
 
     adapter_path = root / "mcp" / "runner" / "adapter.py"

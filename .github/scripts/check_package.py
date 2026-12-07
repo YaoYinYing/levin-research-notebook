@@ -48,6 +48,10 @@ REQUIRED_PREFIXES = (
     "skills/",
 )
 EXPECTED_TOOLS = (
+    "research_workspace_enable",
+    "research_workspace_begin",
+    "research_workspace_check",
+    "research_workspace_audit",
     "research_record_init",
     "research_record_checkpoint",
     "research_record_register_artifact",

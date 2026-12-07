@@ -1,0 +1,19 @@
+# Activate recording and allocate files before work
+
+When the user enables project governance, call `research_workspace_enable(workspace_dir)` once. It adds a marked instruction block to project `AGENTS.md`, preserving existing text. New conversations must load those project instructions. Existing conversations should read them now. The SDK exposes no automatic conversation or tool interception hook. The preflight capability fields report this limitation.
+
+Before the first scientific command or output write, call `research_workspace_begin` with `workspace_dir`, stable `task_id`, `session_id`, `agent_id`, `title` and `objective`. Use the actual conversation ID, reduced to a stable slug if needed. A session may contain multiple tasks. A resumed task reuses its experiment and original baseline. Pass `experiment_id` explicitly to take over a known record when its wording differs. Run separate work under a different task ID.
+
+Use the returned `paths` and `execution.cwd`/`execution.env`. Save reproducible scripts, durable results and figures under the experiment. Use `scratch` for intermediates and `logs` for execution logs. Reference existing raw inputs in place. Before execution call `research_workspace_check(task_id, agent_id, paths, workspace_dir)` with every intended destination, including absolute paths. Relative paths are interpreted under that agent's scratch directory. Correct denied destinations before running. The tool checks declared paths against allocations and local symlink components. It cannot inspect arbitrary Python or shell behavior.
+
+Register commands and retries with `research_record_register_run` and scientific observations with `research_record_checkpoint` as work proceeds. Keep a later reconstruction explicitly dated and cite its sources. At each meaningful result, failure, handoff and final delivery call `research_workspace_audit`. The audit compares metadata with the original task baseline, persists a receipt, and lists changes outside task roots and unregistered files. Review these, then register durable evidence. Metadata differences can include other concurrent writers. Inventory coverage and excluded paths accompany every audit. A complete inventory covers the declared project root subject to those exclusions. Paths outside that root are visible only if declared for the pre-execution check.
+
+## Remote work
+
+Pass `remote: {host, root}` at begin, where host is a safe SSH alias and root is an existing absolute project directory. It returns remote scratch and experiment roots. Create these through the user's existing SSH tool, use them for cwd/TMPDIR and outputs, and check planned destinations with the same `host` before execution.
+
+The portable collector at `mcp/runner/workspace_inventory.py` needs only Python 3.9+ and can be run through SSH by piping its bytes into `python3 - <remote-project-root>`. Quote the root as one shell argument. It prints JSON and writes no project files. It excludes Git, environments, caches and the governance receipt directory, lists exclusions, and stops with incomplete coverage when its entry/time budget is exhausted. It records paths, type, byte size and modification time, without reading file contents or following symlinks.
+
+Capture this inventory before the first remote job, supply it as `remote_inventory` to begin, and supply a new inventory to audit. The host/root mapping is immutable for the task. With no baseline the remote delta is unknown. Without a submitted snapshot the remote state is unobserved. Submitted inventories are caller reports, whose host identity the plugin cannot independently verify. Remote paths are checked lexically, so remote symlink resolution needs the remote execution layer.
+
+Review scratch retention and propose any moves or removals with their references before applying a cleanup. The governance tools only allocate, inspect and record.

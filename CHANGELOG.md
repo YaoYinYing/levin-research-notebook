@@ -34,6 +34,12 @@ recorded under `0.11.9`, which is the release that shipped it.
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-03
+
+- **Tools.** Add project opt-in, stable task/session allocation, declared output path checks and persisted local/remote metadata audits. Preserve existing project instructions and experiment records.
+- **Skill.** Begin recording before scientific execution and review file placement at result and handoff boundaries.
+- **Docs.** Define host integration and local/SSH acceptance requirements. Capability responses distinguish project instructions, declared-path checks and caller-reported remote observations from host enforcement.
+
 ## [0.25.0] - 2026-12-02
 
 - **Report.** Author a reader brief at finalize, or publish selected delivered snapshots together. The reading copy has a TL;DR, time interval, evidence-backed findings, limitations, and local Benchling attachments. A separate provenance receipt and the detailed archive retain machine records.

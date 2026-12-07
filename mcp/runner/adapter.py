@@ -2,6 +2,7 @@
 from __future__ import annotations
 import importlib.metadata
 from levin_plugin_sdk import PluginError
+from governance import CAPABILITIES
 
 
 def preflight(context, arguments):
@@ -18,7 +19,7 @@ def preflight(context, arguments):
         fonts=font_report('scientific-cjk')
     except Exception as error:
         fonts={'error':str(error)}
-    return {'ready':ready,'runtime_ready':ready,'model_ready':True,'source_ready':True,'checks':checks,'execution_location':context.execution_location,'integration':'skill checkpoints; no automatic lifecycle hook','renderer':'reportlab','fonts':fonts,'remote_policy':'references only; notebook writes use selected filesystem'}
+    return {'ready':ready,'runtime_ready':ready,'model_ready':True,'source_ready':True,'checks':checks,'execution_location':context.execution_location,'integration':'project opt-in instructions; host hooks unavailable','governance':CAPABILITIES,'renderer':'reportlab','fonts':fonts,'remote_policy':'references only; notebook writes use selected filesystem'}
 
 
 def invoke(operation, arguments):
@@ -65,6 +66,25 @@ def invoke(operation, arguments):
         raise
     except Exception as e:
         raise PluginError(str(e),code='notebook_validation_error',stage=operation) from e
+
+
+def invoke_workspace(operation, arguments):
+    a = dict(arguments)
+    workspace = a.pop('workspace_dir')
+    if a.pop('preview', False):
+        return {'ok': True, 'preview': True, 'operation': operation}
+    try:
+        from notebook import Notebook
+        import governance
+        return getattr(governance, operation)(Notebook(workspace), **a)
+    except Exception as error:
+        raise PluginError(str(error), code='workspace_governance_error', stage=operation) from error
+
+
+def research_workspace_enable(context, arguments): return invoke_workspace('enable', arguments)
+def research_workspace_begin(context, arguments): return invoke_workspace('begin', arguments)
+def research_workspace_check(context, arguments): return invoke_workspace('check', arguments)
+def research_workspace_audit(context, arguments): return invoke_workspace('audit', arguments)
 
 
 def research_record_publish(context,arguments): return invoke('publish',arguments)
