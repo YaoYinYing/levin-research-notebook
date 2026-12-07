@@ -12,7 +12,7 @@ from pypdf import PdfReader
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/"mcp"/"runner"))
 from notebook import Notebook, NotebookError
-from publication import comparison, publish
+from publication import comparison, identity, publish
 
 
 class PublicationTests(unittest.TestCase):
@@ -126,3 +126,21 @@ class PublicationTests(unittest.TestCase):
         result = self.finish(brief=self.brief)
         self.assertFalse(result["finalized"])
         self.assertIn("precedes start", result["report"]["error"])
+
+
+class IdentityTests(unittest.TestCase):
+    """A reader copy must not turn an agent run into a person's work."""
+
+    def test_agent_keeps_its_kind_and_model(self):
+        self.assertEqual(identity({'implementer': {'kind': 'agent', 'name': 'Levin', 'model': 'claude'}}),
+                         'Agent（Levin, 模型 claude）')
+
+    def test_agent_without_model_still_says_agent(self):
+        self.assertEqual(identity({'implementer': {'kind': 'agent', 'name': 'Levin'}}), 'Agent（Levin）')
+
+    def test_person_is_not_labelled(self):
+        self.assertEqual(identity({'implementer': {'kind': 'user', 'name': 'Yin'}}), 'Yin')
+
+    def test_missing_implementer_renders_nothing(self):
+        self.assertIsNone(identity({}))
+        self.assertIsNone(identity({'implementer': {'kind': 'agent', 'name': '  '}}))

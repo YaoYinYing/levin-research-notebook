@@ -209,8 +209,18 @@ class ReportingTests(unittest.TestCase):
         self.assertLess(flat.index("先引用后注册的那张"), first)
         self.assertLess(first, flat.index("再引用另一张"))
 
-    def test_declared_numbering_follows_the_author_order_not_the_page(self):
-        # A paper needs Fig 1 to be the first thing argued, wherever that plot lands. The real
+    def test_long_form_figure_reference_inside_a_sentence_is_resolved(self):
+        """`\\figure{id}` written mid-sentence used to reach the PDF as literal text."""
+        from PIL import Image
+        target = self.root / "inline.png"
+        Image.new("RGB", (600, 300), (90, 140, 90)).save(target)
+        figures = [dict(path=str(target), caption="行内引用的图", artifact_id="artifact-inline")]
+        self.render("# 行内引用\n\n结论以本条为准（\\figure{artifact-inline}）。", figures=figures)
+        flat = "".join(p.extract_text() or "" for p in self.reader().pages).replace("\n", "")
+        self.assertNotIn("\\figure{", flat)
+        self.assertIn("以本条为准（图 1）。", flat)
+
+    def test_declared_numbering_follows_the_author_order_not_the_page(self):        # A paper needs Fig 1 to be the first thing argued, wherever that plot lands. The real
         # failure: a report printed 图 1 over a caption that still said "Fig. 3".
         paths = []
         for name, colour in (("first-in-list.png", (200, 80, 80)), ("second-in-list.png", (80, 120, 200))):

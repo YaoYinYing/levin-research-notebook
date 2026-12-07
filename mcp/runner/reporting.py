@@ -1325,8 +1325,10 @@ FIGURE_MIN_HEIGHT = 0.30           # below this the caption crowd out the plot i
 
 # In-text figure shortcut: `如 \fig{fig_heatmap_iptm} 所示` prints 图 3 and puts the plot
 # right after that sentence. Keyed by artifact id or by the file's stem, so a renumbered
-# or renamed figure never leaves a stale number in the prose.
-_FIGURE_REF = re.compile(r"\\fig\{([^{}]+)\}")
+# or renamed figure never leaves a stale number in the prose. `\figure{id}` is the same
+# reference written out; before this, the long form inside a sentence was neither expanded
+# nor rejected, so it reached the PDF as literal text.
+_FIGURE_REF = re.compile(r"\\fig(?:ure)?\{([^{}]+)\}")
 
 
 def _place_figure(layout, canvas, path: Path, caption: str, artifact_id: str, label, *, reader_layout=False) -> None:

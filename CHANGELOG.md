@@ -34,6 +34,11 @@ recorded under `0.11.9`, which is the release that shipped it.
 
 ## [Unreleased]
 
+## [0.27.1] - 2026-12-07
+
+- **Report.** `\figure{id}` written inside a sentence is now the same reference as `\fig{id}`: it prints 图 N and places the plot after that sentence. It used to be neither expanded nor rejected, so it reached the delivered PDF as literal source text.
+- **Reader copy.** The implementer is rendered from the record's `kind` and `model`, so an agent run reads `Agent（name, 模型 …）` instead of looking like a person's work.
+
 ## [0.27.0] - 2026-12-07
 
 - **Report.** A successful finalize refreshes `levin_report/`, a directory of symlinks to the registered figures and every delivered report, with `latest.pdf` and `latest-<experiment>.pdf` labels. The record stays content-addressed; this is only a readable way in.

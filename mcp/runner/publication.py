@@ -55,6 +55,23 @@ def period_text(brief, sources):
     return f"{label}　{start.isoformat(sep=' ', timespec='seconds')} 至 {end.isoformat(sep=' ', timespec='seconds')}"
 
 
+def identity(manifest):
+    """Who did the work, keeping whether that was a person or an agent.
+
+    The record already stores `kind` and `model`. A reader copy that prints only the
+    name turns an agent run into a human's work, which is the one attribution error a
+    record exists to prevent.
+    """
+    impl = manifest.get("implementer") or {}
+    name = (impl.get("name") or "").strip()
+    if not name:
+        return None
+    if impl.get("kind") == "agent":
+        model = (impl.get("model") or "").strip()
+        return "Agent（%s%s）" % (name, ", 模型 " + model if model else "")
+    return name
+
+
 def snapshot(book, source):
     eid, rid = source["experiment_id"], source["report_id"]
     current = book._load(eid)
@@ -144,8 +161,7 @@ def render_bundle(book, directory, brief, sources):
     index = evidence_index(sources)
     period = period_text(brief, sources)
     labels = [f"{m['title']}（r{r['source_revision']}）" for m, r in sources]
-    people = list(dict.fromkeys(m["implementer"]["name"] for m, _ in sources
-                                 if (m.get("implementer") or {}).get("name")))
+    people = list(dict.fromkeys(filter(None, (identity(m) for m, _ in sources))))
     byline = [f"实施人　{'、'.join(people)}", ""] if people else []
     public = [f"# {brief['title']}", "", period, "", *byline, "## TL;DR", "", brief["tldr"], "",
               "## 研究问题与方法", "", brief["question"], "", brief["method"], ""]
