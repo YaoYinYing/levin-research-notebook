@@ -1148,7 +1148,16 @@ class Notebook:
                 'delta_scratch':human_bytes((usage_result.get('delta_since_init') or {}).get('scratch',{}).get('bytes',0)) if usage_result.get('delta_since_init') else None,
             }
             return {'finalized':record['render_state']=='success','validation':validation,'report':record,'space_usage':usage_result}
-        return self.mutate(eid,request_id,payload,change,memoize=lambda result: bool(result.get('finalized')))
+        result=self.mutate(eid,request_id,payload,change,memoize=lambda result: bool(result.get('finalized')))
+        if result.get('finalized'):
+            # A delivered report is what a person actually opens. Point a readable directory
+            # at the originals instead of making them reconstruct content-addressed names.
+            try:
+                from report_links import sync
+                result['report_links']=sync(self,eid)
+            except Exception as error:
+                result['report_links']={'warnings':['reading directory not refreshed: %s' % error]}
+        return result
 
     def prune_reports(self, eid, keep='last-success', dry_run=False):
         """Delete old PDF snapshot folders; never touches revisions or artifacts.

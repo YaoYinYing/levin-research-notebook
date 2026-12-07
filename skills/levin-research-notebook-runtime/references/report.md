@@ -214,6 +214,25 @@ The shipped PDF never depends on TeX; `report.tex` is for a reader who wants to 
 themselves. Regenerate rather than hand-edit `report.md` — edits are archived to
 `revisions/human-record-*.md` and the view is rebuilt from the manifest.
 
+## The reading directory
+
+A successful finalize also refreshes `<workspace>/levin_report/`, which exists only so a person can
+open the right file without reconstructing `exp-…` and `report-…` names:
+
+| Path | Points at |
+|---|---|
+| `figures/<original name>.png` | the figure file the record registered, unchanged |
+| `reports/<date>_<time>-<exp>-<report>.pdf` | one delivered report |
+| `latest-<exp>.pdf` | that experiment's most recent delivered report |
+| `latest.pdf` | the most recent report in `reports/` |
+
+Everything here is a symlink to a file the record already owns; deleting the directory destroys no
+evidence and the next finalize rebuilds it. Dated report links are never replaced — finalizing again
+adds a link, so an earlier delivery stays reachable. Only the two `latest` labels move. A name already
+occupied by a real file is left alone and the figure is linked under `<exp>-<name>` with a warning.
+Where symlink creation is refused (Windows without the privilege), finalize still succeeds and the
+warning says the directory was not refreshed.
+
 ## Fonts
 
 The renderer never asks the user to pick a typeface. It resolves a **profile** — a named typographic

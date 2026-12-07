@@ -34,6 +34,11 @@ recorded under `0.11.9`, which is the release that shipped it.
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-07
+
+- **Report.** A successful finalize refreshes `levin_report/`, a directory of symlinks to the registered figures and every delivered report, with `latest.pdf` and `latest-<experiment>.pdf` labels. The record stays content-addressed; this is only a readable way in.
+- **Safety.** Dated report links are never replaced, so an earlier delivery stays reachable after re-finalizing; only the `latest` labels move. A name already holding a real file is left untouched.
+
 ## [0.26.1] - 2026-12-07
 
 - **Audit.** Fingerprint workspace content instead of the observation time, so two audits of an unchanged project return the same `snapshot_sha256` and an empty change list. Notebook lock files are no longer reported as modifications.
