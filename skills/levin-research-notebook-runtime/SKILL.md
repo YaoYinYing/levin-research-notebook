@@ -17,6 +17,7 @@ address a Remote job workspace for notebook writes (register HPC data as externa
 | Stage | Load |
 |---|---|
 | What this record needs installed, and who agreed | [capabilities](references/capabilities.md) |
+| Project opt-in, before execution, file placement, local/SSH audit | [governance](references/governance.md) |
 | First call, resuming, workspace layout | [start](references/start.md) |
 | Checkpoints, artifacts, runs, references, remote data | [evidence](references/evidence.md) |
 | Human-facing report, Benchling entry, progress slide, or multi-record summary | [write the reader brief](references/reader.md) at finalize or publish |
@@ -30,6 +31,8 @@ address a Remote job workspace for notebook writes (register HPC data as externa
 
 Do not read the whole tree up front. A record-lifecycle task touches start → evidence → report →
 finalize, in that order, and each file is short enough to load when its stage begins.
+
+For an opted-in project, begin with [workspace governance](references/governance.md) before the first scientific command or file write. Resume its returned experiment throughout the task.
 
 ## The five stages
 

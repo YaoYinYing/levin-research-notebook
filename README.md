@@ -1,6 +1,6 @@
 # Levin Research Notebook
 
-A personal Levin plugin (v0.25.0) that keeps scientific evidence alive past the chat window. It is a
+A personal Levin plugin (v0.26.0) that keeps scientific evidence alive past the chat window. It is a
 **record-lifecycle** plugin over a real filesystem workspace: it records what was done, what produced
 it, and what was concluded. It does **not** run your science — compute stays in Levin Jobs, Slurm, or
 your own process, and this plugin captures their provenance.
@@ -166,6 +166,8 @@ cannot express — is [docs/limitations.md](docs/limitations.md).
 | What changed between versions | [CHANGELOG.md](CHANGELOG.md) |
 | What an agent should do at this stage | [`skills/levin-research-notebook-runtime/SKILL.md`](skills/levin-research-notebook-runtime/SKILL.md) |
 | How to adopt it, and what it cannot do | [`skills/levin-labnote/SKILL.md`](skills/levin-labnote/SKILL.md) |
+
+Project opt-in now allocates task directories before execution and audits local and caller-reported remote file changes. Automatic host interception and enforced write restrictions require Levin integration. See the [implementation and host acceptance plan](docs/workspace-governance.md).
 
 ## Building with the Creator CLI
 
