@@ -12,6 +12,9 @@ from pathlib import Path
 MAX_ENTRIES = 20000
 MAX_SECONDS = 10
 EXCLUDED = {'.git', '.venv', 'venv', 'node_modules', '__pycache__', '.cache'}
+# Notebook bookkeeping, not workspace output. The lock changes whenever a tool runs, so counting it
+# would make every snapshot hash unique and hide a genuine "nothing changed" result.
+SKIPPED = {'levin_notebook/governance', 'levin_notebook/.governance.lock', 'levin_notebook/.notebook.lock'}
 
 
 def inventory(root):
@@ -35,7 +38,7 @@ def inventory(root):
                         break
                     path = Path(entry.path)
                     relative = path.relative_to(root).as_posix()
-                    if entry.name in EXCLUDED or relative == 'levin_notebook/governance':
+                    if entry.name in EXCLUDED or relative in SKIPPED:
                         excluded.append(relative)
                         continue
                     try:

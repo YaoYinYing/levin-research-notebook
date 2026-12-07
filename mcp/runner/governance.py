@@ -260,7 +260,11 @@ def audit(book, task_id, remote_inventory=None):
         snapshots = {'local': after}
         if remote_inventory is not None:
             snapshots['remote'] = remote_inventory
-        snapshot_hash = hashlib.sha256(canonical(snapshots).encode()).hexdigest()
+        # The digest names a state, so it covers content only. Hashing captured_at would make every
+        # snapshot unique and quietly turn "nothing changed" into "cannot tell".
+        content = {name: {key: value for key, value in snapshot.items() if key != 'captured_at'}
+                   for name, snapshot in snapshots.items()}
+        snapshot_hash = hashlib.sha256(canonical(content).encode()).hexdigest()
         snapshot_file = folder/'snapshots'/(snapshot_hash + '.json')
         book._atomic(snapshot_file, canonical(snapshots))
         result['snapshot_path'] = str(snapshot_file)

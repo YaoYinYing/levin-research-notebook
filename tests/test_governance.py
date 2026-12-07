@@ -125,6 +125,17 @@ class GovernanceTests(unittest.TestCase):
         self.assertEqual(changes['unresolved_after'], ['new.txt'])
         self.assertEqual(changes['unresolved_before'], ['old.txt'])
 
+    def test_repeated_audit_of_an_unchanged_workspace_is_identical(self):
+        """A content fingerprint is useless if the tool's own lock makes it unique."""
+        enable(self.book)
+        self.start()
+        first = audit(self.book, 'trial')
+        second = audit(self.book, 'trial')
+        self.assertEqual(first['snapshot_sha256'], second['snapshot_sha256'])
+        self.assertEqual(second['local']['changes']['modified'], [])
+        self.assertEqual(second['local']['changes']['created'], [])
+        self.assertFalse(any('lock' in name for name in second['local']['changes']['modified']))
+
     def test_malformed_markers_fail_without_rewriting_user_text(self):
         from governance import END
         p = self.root/'AGENTS.md'

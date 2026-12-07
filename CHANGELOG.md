@@ -34,6 +34,10 @@ recorded under `0.11.9`, which is the release that shipped it.
 
 ## [Unreleased]
 
+## [0.26.1] - 2026-12-07
+
+- **Audit.** Fingerprint workspace content instead of the observation time, so two audits of an unchanged project return the same `snapshot_sha256` and an empty change list. Notebook lock files are no longer reported as modifications.
+
 ## [0.26.0] - 2026-12-03
 
 - **Tools.** Add project opt-in, stable task/session allocation, declared output path checks and persisted local/remote metadata audits. Preserve existing project instructions and experiment records.
