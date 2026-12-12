@@ -25,10 +25,16 @@ loud — `preflight.fonts.cjk_available` and `report.fonts.notes` — but "desig
 
 ## Remote and multi-host
 
-- **Local deployment only.** `plugin_spec.py` declares `remote_ssh=False` and the compiled manifest
-  declares `remoteSsh.supported: false` with `default: false`. This is a deliberate refusal, not an
-  untested feature: notebook writes must address the real workspace, never a transient Remote staging
-  copy.
+- **The runtime must run on the machine that holds the workspace.** `plugin_spec.py` declares
+  `remote_ssh=True` since 0.28.0, so the runtime can be deployed to the same SSH device as a Remote
+  project and then addresses that project's real paths. A runtime never sees another machine's
+  filesystem: a local deployment cannot write a Remote project, and a Remote deployment cannot write a
+  local one. Point `workspace_dir` at the real workspace *on that host*, never at a staging copy —
+  writes to a copy are lost when the staging directory is cleaned up.
+- **Fonts depend on the host.** The report's serif CJK role resolves through a path chain: Songti on
+  macOS, `NotoSerifCJK-Regular.ttc` or `uming.ttc` on Linux. A Linux host with only WenQuanYi Zen Hei
+  fills the serif role with a sans face, so Chinese text renders correctly but not as a serif; the
+  report records the faces it actually used in `fonts` rather than claiming the requested profile.
 - **HPC data is supported as references, not as transfer.** `source_origin: remote_copy` records a
   host and a path; the plugin never contacts either. `remote_space` at finalize is a number the
   calling agent measured with `du`, not a measurement taken here.

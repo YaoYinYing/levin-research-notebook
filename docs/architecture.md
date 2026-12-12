@@ -28,8 +28,9 @@ Declares `preflight`, `research_record_*` and `research_knowledge_*`; the SDK su
 `DEFS` and `KDEFS` hold each family's JSON schemas, contract-test fixtures and mutation flags.
 
 **Invariants.** No behaviour lives here. The mutation flag drives `runtime_contract.effect`
-(`file_mutation` vs `read`) and `permissionClass`; `remote_ssh=False` is the declared deployment
-posture. `tests/test_schema_surface.py` fails if the library accepts an authoring field the schema
+(`file_mutation` vs `read`) and `permissionClass`; `remote_ssh=True` declares that the runtime may be
+deployed on the same SSH device as the workspace it writes, since a runtime only sees its own
+filesystem. `tests/test_schema_surface.py` fails if the library accepts an authoring field the schema
 does not expose, so a new field is added here and in `notebook.py` together or not at all.
 
 **Change here for:** a new tool, a new argument, a changed enum, a new default, a longer limit on an

@@ -8,9 +8,22 @@ description: "Maintain scientific experiment records, register evidence and exec
 Use for computational or experimental scientific tasks whose evidence must survive the conversation.
 This is a record-lifecycle pipeline plugin: it records work, it does not execute scientific jobs.
 
-Logical MCP alias `levin-research-notebook__runner`; the enabled deployment is
-`levin-research-notebook__runner__local`. v0.x is local-only — no Remote SSH transfer, so never
-address a Remote job workspace for notebook writes (register HPC data as external references).
+Logical MCP alias `levin-research-notebook__runner`. The runtime reads and writes one filesystem, so
+deploy it on the same device that holds the workspace: Local for a local project, the project's SSH
+device for a Remote project (both supported since 0.28.0). Never point `workspace_dir` at a staging
+copy — writes there are lost. Register HPC/Slurm data as external references.
+
+Remote SSH transfer uses the logical alias `server_name: "levin-research-notebook__runner"`. Each
+machine is a separate physical deployment whose name carries the suffix — `runner__local` and
+`runner__ssh-<host>` — so list deployments before choosing one; the unsuffixed alias does not identify
+a machine. With a Remote deployment, `workspace_dir` is an absolute path **on that host**, and tool
+results report the host they ran on.
+
+If the tools are genuinely unavailable (wrong device, no runtime, a stalled install), **do not
+hand-write the record**. A manifest typed by hand has no revision chain, no checksums and never passes
+`validate`; `finalized` is a `finalize` return value, not a manifest field, so claiming it fails
+validation outright. Leave the work as a draft outside `levin_notebook/`, say which parts are
+unverified, and fix the deployment first.
 
 ## Read only the branch the current stage needs
 

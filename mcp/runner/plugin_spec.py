@@ -2,7 +2,7 @@ from levin_plugin_sdk import Plugin, PythonRuntime, RuntimeCommand
 from reader_schema import BRIEF, SOURCES
 
 plugin = Plugin(
-    id='levin-research-notebook',version='0.27.1',display_name='Levin Research Notebook',
+    id='levin-research-notebook',version='0.28.0',display_name='Levin Research Notebook',
     description='Filesystem research evidence, experiment provenance and editable scientific reports.',
     server_name='runner',runtime=PythonRuntime(id='runner',python='3.11',project='./mcp/runner',cache_key='runner',
         packages=('jsonschema==4.23.0','filelock==3.16.1','reportlab==4.2.5','matplotlib==3.9.4','bibtexparser==2.1.0','python-pptx==1.0.2'),
@@ -10,7 +10,7 @@ plugin = Plugin(
         verify=('python','-c','import jsonschema,filelock,reportlab,matplotlib,bibtexparser,pptx; print("notebook runtime ready")'),
         requires={},note='CPU-only filesystem notebook. No database, network service or model downloads.'),
     author='Personal plugin',category='Research',capabilities=('Research records','Evidence provenance','Scientific visualization','PDF reporting'),
-    remote_ssh=False,skills='./skills')
+    remote_ssh=True,skills='./skills')
 
 plugin.metadata_probe('preflight',description='Inspect installed notebook/report dependencies without modifying research data.',handler='adapter:preflight')
 

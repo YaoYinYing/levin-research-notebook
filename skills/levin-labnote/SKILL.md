@@ -158,8 +158,16 @@ general-purpose worker；科学判断与 `reviewed_by` 留在你这里。
 
 **部署与多机**
 
-- 只支持本地部署（`remote_ssh=False`）。写记录必须指向真实工作区，不能指向 Remote 的临时
-  staging 副本。
+- 运行时装在哪台机器，就只能读写那台机器的文件。本地部署不能写 Remote 项目，Remote 部署也
+  不能写本地项目；两者都支持（0.28.0 起），所以把运行时装到工作区所在的那台设备上。写记录必须
+  指向该主机上的真实工作区，不能指向 staging 副本（写进副本的东西会被清掉）。
+- Remote SSH 传输使用逻辑别名 `server_name: "levin-research-notebook__runner"`；每台机器是一个
+  独立的物理部署，名字带后缀（`runner__local`、`runner__ssh-<host>`），所以先列出部署再选，不带
+  后缀的别名不指向任何机器。Remote 部署下 `workspace_dir` 是该主机上的绝对路径。
+- 工具确实不可用时（设备选错、无运行时、安装卡住），**不要手写记录**。手写 manifest 没有修订链、
+  没有藏列、不可能通过 `validate`；`finalized` 是 `finalize` 的返回值而不是 manifest 字段，写上
+  它会被校验直接拒绕。把未完成的工作留在 `levin_notebook/` 之外的草稿里，说清哪些部分未被
+  验证，先修部署。
 - HPC 数据只能作引用：`source_origin:"remote_copy"` + `remote_host` + `remote_path` 记录来源，
   插件从不连接；落地远程原始文件需要显式 `remote_copy_permission`，且大文件直接拒。
 - 文件锁是本地 advisory 锁（`FileLock`），两台机器共享一个 notebook 可能交错写入，NFS 上不保证。

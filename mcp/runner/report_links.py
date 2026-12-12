@@ -122,7 +122,7 @@ def sync(book, experiment_id):
 
     reports = [r for r in manifest.get('reports') or []
                if r.get('render_state') == 'success' and r.get('pdf_path')]
-    newest = None
+    newest, newest_at = None, ''
     for record in reports:
         pdf = book.workspace / str(record['pdf_path'])
         if not pdf.is_file():
@@ -130,13 +130,16 @@ def sync(book, experiment_id):
             continue
         finished = str(record.get('created_at') or '')
         # Chronological order must survive a name sort, because latest.pdf follows the newest
-        # dated link. A date alone ties every report finished on one day.
-        stamp = ('%s_%s' % (finished[:10], finished[11:19].replace(':', ''))
-                 if len(finished) >= 19 else '0000-00-00_000000')
+        # dated link. Milliseconds are part of the stamp: two deliverables inside one second
+        # would otherwise share a name, and the de-duplicating '-2' suffix sorts before '.pdf'.
+        stamp = ('%s_%s' % (finished[:10], finished[11:23].replace(':', '').replace('.', ''))
+                 if len(finished) >= 23 else '0000-00-00_000000000')
         name = '%s-%s-%s.pdf' % (stamp, short, str(record['id']).split('-')[-1][:8])
         made = _link(root / 'reports' / name, pdf, name, created, kept, warnings)
-        if made is not None:
-            newest = made
+        # The experiment's own label follows the recorded time, not whichever link the loop
+        # happened to touch last.
+        if made is not None and finished >= newest_at:
+            newest, newest_at = made, finished
     if newest is not None:
         _point(root / ('latest-%s.pdf' % short), newest, moved, warnings)
 

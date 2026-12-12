@@ -34,6 +34,15 @@ recorded under `0.11.9`, which is the release that shipped it.
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-12
+
+- **Deployment.** Declare `remote_ssh=True`. A runtime only ever sees one filesystem, so the honest
+  rule is "deploy it where the workspace lives" rather than "local only": a local deployment cannot
+  write a Remote project, and a Remote deployment cannot write a local one. Both are now supported,
+  which closes the situation that forced records to be hand-written.
+- **Skill.** Say what to do when the tools are unavailable: do not hand-write the manifest. State the
+  unverified parts and fix the deployment first.
+
 ## [0.27.1] - 2026-12-07
 
 - **Report.** `\figure{id}` written inside a sentence is now the same reference as `\fig{id}`: it prints 图 N and places the plot after that sentence. It used to be neither expanded nor rejected, so it reached the delivered PDF as literal source text.

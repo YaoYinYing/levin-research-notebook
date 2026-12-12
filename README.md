@@ -1,6 +1,6 @@
 # Levin Research Notebook
 
-A personal Levin plugin (v0.27.1) that keeps scientific evidence alive past the chat window. It is a
+A personal Levin plugin (v0.28.0) that keeps scientific evidence alive past the chat window. It is a
 **record-lifecycle** plugin over a real filesystem workspace: it records what was done, what produced
 it, and what was concluded. It does **not** run your science — compute stays in Levin Jobs, Slurm, or
 your own process, and this plugin captures their provenance.
@@ -127,15 +127,18 @@ convention; the renderer's no-network property is an absence of code, asserted b
 
 ## Deployment
 
-Plugin id `levin-research-notebook`; logical MCP alias `server_name: "levin-research-notebook__runner"`;
-one enabled physical deployment, `levin-research-notebook__runner__local`. v0.x is **local-only** —
-the manifest declares `remoteSsh.supported: false`, and that is a deliberate refusal, not an untested
-feature. Point `workspace_dir` at the real local workspace, never a transient remote staging copy, and
-record HPC/Slurm data as external references.
+Plugin id `levin-research-notebook`; logical MCP alias `server_name: "levin-research-notebook__runner"`.
+It runs where its files are: deploy it on the Local machine for a local project, or on the same SSH
+device as a Remote project (since 0.28.0 both are supported). Point `workspace_dir` at the real
+workspace **on the machine the runtime runs on** — never at a transient staging copy, because writes
+there land in a copy that disappears. Record HPC/Slurm data as external references.
 
 ## Limitations, honestly
 
-- **Local-only**, as above. Remote SSH transfer is unsupported.
+- **Deployment follows the workspace.** A runtime sees only its own filesystem, so a local deployment
+  cannot write a Remote project and a Remote deployment cannot write a local one. Before 0.28.0 only
+  the local deployment existed, and records in Remote projects had to be hand-written and never
+  validated; that path is closed by supporting both.
 - **Font coverage is platform-shaped.** macOS is the executed path; the Linux and Windows candidate
   chains have never run on a real host. A machine with no CJK face prints `[U+XXXX]` and says so in
   `preflight.fonts.cjk_available` — see [docs/limitations.md](docs/limitations.md).
