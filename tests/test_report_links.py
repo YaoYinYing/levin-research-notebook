@@ -80,6 +80,23 @@ class ReportLinkTests(unittest.TestCase):
         self.assertEqual(len(second['report_links']['reports']['created']), 1)
         self.assertEqual((self.reading/'latest.pdf').resolve(), second_pdf)
 
+    def test_remote_style_finalize_writes_an_index_and_no_symlink(self):
+        """A Remote deployment cannot return a symlink, so none may be created."""
+        self.figure()
+        self.n.checkpoint(self.eid, 'agent', 'method', 'Ran remote style')
+        result = self.n.finalize(self.eid, 'success', 'Remote reading', 'Synthetic only',
+                                 {'beneficial': True, 'reason': 'Shows the result',
+                                  'figure_ids': [f['artifact_id'] for f in self.figures],
+                                  'reviewed_by': 'test'}, readable_links=False)
+        self.assertTrue(result['finalized'])
+        self.assertEqual(result['report_links']['mode'], 'index')
+        self.assertTrue((self.reading/'README.md').is_file())
+        self.assertFalse((self.reading/'figures').exists())
+        self.assertFalse((self.reading/'latest.pdf').is_symlink())
+        text = (self.reading/'README.md').read_text(encoding='utf-8')
+        self.assertIn('fig1_result.png', text)
+        self.assertIn('最新', text)
+
     def test_repeat_sync_adds_nothing_and_never_replaces_a_real_file(self):
         self.figure()
         self.finalize()

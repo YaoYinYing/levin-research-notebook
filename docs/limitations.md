@@ -31,6 +31,9 @@ loud — `preflight.fonts.cjk_available` and `report.fonts.notes` — but "desig
   filesystem: a local deployment cannot write a Remote project, and a Remote deployment cannot write a
   local one. Point `workspace_dir` at the real workspace *on that host*, never at a staging copy —
   writes to a copy are lost when the staging directory is cleaned up.
+- **`levin_report/` is symlinks only on a Local deployment.** A Remote deployment cannot return a
+  symlink to the Host, so there finalize writes a plain `README.md` index of relative paths and
+  creates no symlink. Deleting the directory never affects the record either way.
 - **Fonts depend on the host.** The report's serif CJK role resolves through a path chain: Songti on
   macOS, `NotoSerifCJK-Regular.ttc` or `uming.ttc` on Linux. A Linux host with only WenQuanYi Zen Hei
   fills the serif role with a sans face, so Chinese text renders correctly but not as a serif; the

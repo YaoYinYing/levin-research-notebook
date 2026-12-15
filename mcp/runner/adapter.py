@@ -22,7 +22,7 @@ def preflight(context, arguments):
     return {'ready':ready,'runtime_ready':ready,'model_ready':True,'source_ready':True,'checks':checks,'execution_location':context.execution_location,'integration':'project opt-in instructions; host hooks unavailable','governance':CAPABILITIES,'renderer':'reportlab','fonts':fonts,'remote_policy':'references only; notebook writes use selected filesystem'}
 
 
-def invoke(operation, arguments):
+def invoke(operation, arguments, execution_location=None):
     a=dict(arguments)
     preview=a.pop('preview',False)
     workspace=a.pop('workspace_dir')
@@ -43,7 +43,13 @@ def invoke(operation, arguments):
         if operation=='register_run': return n.register_run(a['experiment_id'],a['run'],a.get('request_id'))
         if operation=='validate': return n.validate(a['experiment_id'])
         if operation=='finalize':
-            a['eid']=a.pop('experiment_id'); return n.finalize(**a)
+            a['eid']=a.pop('experiment_id')
+            if execution_location is not None:
+                # A symlink in the workspace cannot be handed back from a Remote deployment,
+                # so there the readable directory is a plain index of relative paths.
+                if execution_location != 'local':
+                    a['readable_links']=False
+            return n.finalize(**a)
         if operation=='prune_reports':
             return n.prune_reports(a['experiment_id'], a.get('keep','last-success'), a.get('dry_run',False))
         if operation=='suspend':
@@ -93,7 +99,7 @@ def research_record_checkpoint(context,arguments): return invoke('checkpoint',ar
 def research_record_register_artifact(context,arguments): return invoke('register_artifact',arguments)
 def research_record_register_run(context,arguments): return invoke('register_run',arguments)
 def research_record_validate(context,arguments): return invoke('validate',arguments)
-def research_record_finalize(context,arguments): return invoke('finalize',arguments)
+def research_record_finalize(context,arguments): return invoke('finalize',arguments,getattr(context,'execution_location',None))
 def research_record_capabilities(context,arguments): return invoke('capabilities',arguments)
 def research_record_confirm_capabilities(context,arguments): return invoke('confirm_capabilities',arguments)
 def research_record_audit(context,arguments): return invoke('audit',arguments)

@@ -927,7 +927,7 @@ class Notebook:
             return {'ok':True,'experiment_id':eid,**result}
         except Exception as e: return {'ok':True,'experiment_id':eid,'valid':False,'errors':[str(e)],'warnings':[]}
 
-    def finalize(self,eid,execution_status,interpretation,limitations,visualization,request_id=None,lessons=None,plans=None,strategy=None,method_plan=None,materials=None,results=None,footnotes=None,remote_space=None,purpose='',environment_location='',search_strategy=None,references=None,synthesis='',citations=None,extra_sections=None,record_type=None,bibtex=None,bibtex_path=None,reference_sections=None,quantities=None,font_profile=None,skills=None,brief=None):
+    def finalize(self,eid,execution_status,interpretation,limitations,visualization,request_id=None,lessons=None,plans=None,strategy=None,method_plan=None,materials=None,results=None,footnotes=None,remote_space=None,purpose='',environment_location='',search_strategy=None,references=None,synthesis='',citations=None,extra_sections=None,record_type=None,bibtex=None,bibtex_path=None,reference_sections=None,quantities=None,font_profile=None,skills=None,brief=None,readable_links=True):
         # None means the caller omitted the field (keep what is stored); an explicit empty
         # list is a real request to clear it. Without this distinction a finalize that only
         # adds artifacts silently wiped lessons/plans/results in a real campaign.
@@ -1154,7 +1154,7 @@ class Notebook:
             # at the originals instead of making them reconstruct content-addressed names.
             try:
                 from report_links import sync
-                result['report_links']=sync(self,eid)
+                result['report_links']=sync(self,eid,symlinks=readable_links)
             except Exception as error:
                 result['report_links']={'warnings':['reading directory not refreshed: %s' % error]}
         return result

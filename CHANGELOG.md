@@ -34,6 +34,10 @@ recorded under `0.11.9`, which is the release that shipped it.
 
 ## [Unreleased]
 
+## [0.28.1] - 2026-12-15
+
+- **Remote finalize.** On a Remote deployment the Host refuses to return a symlink, so finalize now skips symlink creation there and writes `levin_report/README.md` listing the same figures and reports as relative paths. The record, figures and `report.pdf` are written either way.
+
 ## [0.28.0] - 2026-12-12
 
 - **Deployment.** Declare `remote_ssh=True`. A runtime only ever sees one filesystem, so the honest

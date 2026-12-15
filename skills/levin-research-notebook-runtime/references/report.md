@@ -233,6 +233,10 @@ occupied by a real file is left alone and the figure is linked under `<exp>-<nam
 Where symlink creation is refused (Windows without the privilege), finalize still succeeds and the
 warning says the directory was not refreshed.
 
+On a Remote deployment the Host refuses to hand a symlink back, so `levin_report/` then holds a
+plain `README.md` listing the same files as relative paths (`mode: "index"`) and creates no
+symlinks at all. The record, its figures and `report.pdf` are unaffected either way.
+
 ## Fonts
 
 The renderer never asks the user to pick a typeface. It resolves a **profile** — a named typographic

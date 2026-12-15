@@ -96,12 +96,18 @@ def _point(pointer, target, moved, warnings):
     moved.append(str(pointer))
 
 
-def sync(book, experiment_id):
-    """Rebuild the reading directory for one experiment. Safe to call repeatedly."""
+def sync(book, experiment_id, symlinks=True):
+    """Rebuild the reading directory for one experiment. Safe to call repeatedly.
+
+    A Remote deployment cannot hand a symlink back to the host, so when `symlinks` is
+    false the directory holds a plain Markdown index of relative paths instead. No
+    symlink is created in that case: a leftover one would still be refused.
+    """
     manifest = book._load(experiment_id)
     root = book._guard(book.workspace / FOLDER)
     created, kept, warnings, moved, skipped = [], [], [], [], []
     short = experiment_id[:8]
+    index = {'figures': [], 'reports': []}
 
     figures = [a for a in manifest.get('artifacts') or []
                if a.get('role') == 'figure' and not a.get('excluded') and not a.get('retired')]
@@ -117,8 +123,10 @@ def sync(book, experiment_id):
         if not path.is_file():
             warnings.append('%s: missing %s' % (entry.get('id'), path))
             continue
-        _link(root / 'figures' / path.name, path, '%s-%s' % (short, path.name),
-              created, kept, warnings)
+        index['figures'].append((path.name, os.path.relpath(path, root)))
+        if symlinks:
+            _link(root / 'figures' / path.name, path, '%s-%s' % (short, path.name),
+                  created, kept, warnings)
 
     reports = [r for r in manifest.get('reports') or []
                if r.get('render_state') == 'success' and r.get('pdf_path')]
@@ -135,11 +143,37 @@ def sync(book, experiment_id):
         stamp = ('%s_%s' % (finished[:10], finished[11:23].replace(':', '').replace('.', ''))
                  if len(finished) >= 23 else '0000-00-00_000000000')
         name = '%s-%s-%s.pdf' % (stamp, short, str(record['id']).split('-')[-1][:8])
+        index['reports'].append((name, os.path.relpath(pdf, root)))
+        if not symlinks:
+            if finished >= newest_at:
+                newest, newest_at = name, finished
+            continue
         made = _link(root / 'reports' / name, pdf, name, created, kept, warnings)
         # The experiment's own label follows the recorded time, not whichever link the loop
         # happened to touch last.
         if made is not None and finished >= newest_at:
             newest, newest_at = made, finished
+    readme = root / 'README.md'
+    if not symlinks:
+        lines = ['# 报告与图（相对本目录的路径）', '',
+                 '本目录由插件在 finalize 后生成。远端部署不创建符号链接（Host 回传会拒绝），',
+                 '因此这里只列相对路径；请从下列相对路径打开原文件。', '']
+        if index['figures']:
+            lines += ['## 图', '']
+            lines += ['- `%s` → `%s`' % (a, b) for a, b in index['figures']]
+            lines += ['']
+        if index['reports']:
+            lines += ['## 报告', '']
+            lines += ['- `%s` → `%s`' % (a, b) for a, b in index['reports']]
+            if newest:
+                lines += ['', '最新：`%s`' % dict(index['reports']).get(newest, newest)]
+            lines += ['']
+        book._atomic(readme, '\n'.join(lines))
+        return {'folder': str(root), 'experiment_id': experiment_id, 'mode': 'index',
+                'readme': str(readme),
+                'figures': {'listed': [a for a, _ in index['figures']], 'linked': [], 'already_present': []},
+                'reports': {'listed': [a for a, _ in index['reports']], 'created': [], 'already_present': []},
+                'pointers': [], 'skipped': skipped, 'warnings': warnings}
     if newest is not None:
         _point(root / ('latest-%s.pdf' % short), newest, moved, warnings)
 
@@ -150,11 +184,21 @@ def sync(book, experiment_id):
         _point(root / 'latest.pdf', dated[-1], moved, warnings)
 
     figures_dir = root / 'figures'
-    figures_dir = root / 'figures'
     reports_dir = root / 'reports'
-    return {'folder': str(root), 'experiment_id': experiment_id,
+    if index['figures'] or index['reports']:
+        lines = ['# 报告与图', '',
+                 '本目录为指向原文件的符号链接，由插件在 finalize 后生成。', '']
+        if index['figures']:
+            lines += ['## 图', ''] + ['- `%s` → `%s`' % (a, b) for a, b in index['figures']] + ['']
+        if index['reports']:
+            lines += ['## 报告', ''] + ['- `%s` → `%s`' % (a, b) for a, b in index['reports']] + ['']
+        book._atomic(readme, '\n'.join(lines))
+    return {'folder': str(root), 'experiment_id': experiment_id, 'mode': 'symlinks',
+            'readme': str(readme) if readme.exists() else None,
             'figures': {'linked': [p for p in created if Path(p).parent == figures_dir],
+                        'listed': [a for a, _ in index['figures']],
                         'already_present': [p for p in kept if Path(p).parent == figures_dir]},
             'reports': {'created': [p for p in created if Path(p).parent == reports_dir],
+                        'listed': [a for a, _ in index['reports']],
                         'already_present': [p for p in kept if Path(p).parent == reports_dir]},
             'pointers': moved, 'skipped': skipped, 'warnings': warnings}
